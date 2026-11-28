@@ -34,7 +34,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askQuestion, type PersonaChat } from './driver/ask.js';
 import { chatTurn, newConversation } from './driver/chat.js';
-import { mcpPersonaChat, type LlmConfig } from './driver/mcp.js';
+import { askerBlock, mcpPersonaChat, type LlmConfig } from './driver/mcp.js';
 import { claudeCliPersonaChat, cliCost, type ClaudeCliConfig } from './driver/mcp-claude-cli.js';
 import { listAll, pool, signIn, type Session } from './driver/http.js';
 import { policyIds, setupEnvironment } from './driver/setup.js';
@@ -101,7 +101,7 @@ if (via === 'mcp' && !cli) {
   llm = { baseUrl: LLM_BASE_URL.replace(/\/+$/, ''), apiKey: LLM_API_KEY, model: LLM_MODEL, maxSteps: Number(flag('--max-steps', '20')), toolOutputLimit: 60_000 };
 }
 const model = cli ? `claude-cli/${cli.model}` : via === 'mcp' ? llm!.model : flag('--model');
-const config = flag('--config', via === 'mcp' ? `mcp/${model}/${arm}` : `${route}/${model ?? 'env-default'}`)!;
+const config = flag('--config', via === 'mcp' ? `mcp/${model}/${arm}${has('--asker') ? '+asker' : ''}` : `${route}/${model ?? 'env-default'}`)!;
 const app = flag('--app', 'ai.objectstack.brightrule')!;
 const out = path.resolve(flag('--out', path.join(HERE, 'results', `run-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`))!);
 fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -153,14 +153,22 @@ if (has('--resume') && fs.existsSync(out)) {
 }
 
 const chats = new Map<string, PersonaChat>();
+const unitByCode = new Map(corpus.units.map((u) => [u.code, u]));
+const askerOf = (personaId: string): string | undefined => {
+  if (!has('--asker')) return undefined;
+  const p = corpus.personas.find((x) => x.id === personaId)!;
+  const chain: string[] = [];
+  for (let u = p.unit ? unitByCode.get(p.unit) : undefined; u; u = u.parent ? unitByCode.get(u.parent) : undefined) chain.push(u.name);
+  return askerBlock(p.name, chain);
+};
 const chatOf = (personaId: string): PersonaChat => {
   let c = chats.get(personaId);
   if (!c) {
     const s = sessions.get(personaId)!;
     c = cli
-      ? claudeCliPersonaChat(s, cli, { arm: arm as 'prompt' | 'plain', executeWrites: has('--execute-writes') })
+      ? claudeCliPersonaChat(s, cli, { arm: arm as 'prompt' | 'plain', executeWrites: has('--execute-writes'), asker: askerOf(personaId) })
       : llm
-      ? mcpPersonaChat(s, llm, { arm: arm as 'prompt' | 'plain', executeWrites: has('--execute-writes') })
+      ? mcpPersonaChat(s, llm, { arm: arm as 'prompt' | 'plain', executeWrites: has('--execute-writes'), asker: askerOf(personaId) })
       : { newConversation: () => newConversation(s), turn: (conversationId, messages, context) => chatTurn(s, conversationId, messages, { context, model }) };
     chats.set(personaId, c);
   }

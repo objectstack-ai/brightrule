@@ -92,7 +92,7 @@ export function claudeCliPersonaChat(s: Session, cfg: ClaudeCliConfig, o: McpOpt
       const args = ['-p', last.content, '--model', cfg.model, '--output-format', 'json', '--mcp-config', mcpConfig, '--strict-mcp-config', '--tools', '', '--allowedTools', 'mcp__brightrule', '--permission-mode', 'dontAsk', '--setting-sources', '', '--disable-slash-commands'];
       const resumeId = sessionsOf.get(conversationId);
       if (resumeId) args.push('--resume', resumeId);
-      else args.push('--system-prompt', systemPrompt(instructions, skill, focus));
+      else args.push('--system-prompt', systemPrompt(instructions, skill, focus, o.asker));
       const env = {
         ...process.env,
         EVAL_PROXY_BASE: s.baseUrl,

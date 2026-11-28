@@ -162,6 +162,7 @@ JUDGE_BACKEND=claude-cli JUDGE_MODEL=sonnet npx tsx scripts/eval/grade.ts result
 - 每轮一次 `claude -p`：系统提示与上面相同（服务器说明 + 技能 + 钉住的制度），内置工具全部关掉，只给部署的 MCP 工具。MCP 经 `driver/mcp-stdio-proxy.mjs` 转发：以 persona 登录、记下每次工具调用（轨迹）、写操作一律拒绝、超过 `--max-steps` 次调用后答错误；多轮题的后续轮续接同一 CLI 会话。
 - token 取 CLI 报的 usage（输入含缓存读写）；跑完打印 CLI 报的标价成本，实际计入 CLI 账号的套餐。
 - 盲评每题一次 `claude -p`，无工具，提示词同 `grade/judge.ts`。
+- `--asker`：在系统提示里加提问人块（姓名、所属单位、单位链，取自语料的 persona 和单位树），模拟 ask 路线登录会话给模型的信息（cloud#5099），用来量 MCP 补上提问人（objectstack#38363）之后的分数；配置名加 `+asker`。
 
 向量路线（`search_knowledge`）：驱动启动时用管理员读出全部 `brightrule_policy_clause` 的（id, 所属制度），命中的条款记为读过其所属制度，检索召回也按此换算；读不到条款表时命中不计。
 - 配置名默认 `mcp/模型/arm`，同一份结果文件里可以和 ask 路线的记录并排出报告。

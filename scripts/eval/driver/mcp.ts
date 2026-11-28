@@ -35,6 +35,12 @@ export interface McpOptions {
   /** `prompt`: the server's instructions plus the skill; `plain`: the instructions only. */
   arm: 'prompt' | 'plain';
   executeWrites?: boolean;
+  /**
+   * A 提问人 block for the system prompt (`--asker`): who asks, as the ask
+   * route's signed-in session gives it (cloud#5099). The MCP door does not
+   * give it today (objectstack#38363); this simulates a client or platform that does.
+   */
+  asker?: string;
 }
 
 interface McpTool {
@@ -108,11 +114,11 @@ export function parseRpcBody(text: string): { result?: unknown; error?: unknown 
 }
 
 /** The system prompt an MCP client gives its model: the server's instructions, the skill on the prompt arm, and the pinned record when there is one. */
-export function systemPrompt(instructions: string, skill: string, focus: { object: string; id: string } | undefined): string {
+export function systemPrompt(instructions: string, skill: string, focus: { object: string; id: string } | undefined, asker?: string): string {
   const pin = focus
     ? `员工正在看一份制度，并在制度页点了「问这份制度」：对话已钉住这份制度，对象 ${focus.object}，记录 id ${focus.id}。`
     : '';
-  return [instructions, skill, pin].filter(Boolean).join('\n\n');
+  return [instructions, skill, asker ?? '', pin].filter(Boolean).join('\n\n');
 }
 
 interface OpenAiToolCall {
@@ -126,6 +132,12 @@ interface OpenAiMessage {
   tool_calls?: OpenAiToolCall[];
   tool_call_id?: string;
   reasoning_content?: string;
+}
+
+/** The 提问人 block of one persona: name, unit and the unit chain up to the group. */
+export function askerBlock(name: string, unitChain: readonly string[]): string {
+  if (unitChain.length === 0) return `## 提问人\n姓名：${name}\n所属单位：系统里没有登记所属单位。`;
+  return `## 提问人\n姓名：${name}\n所属单位：${unitChain[0]}\n单位链（本单位 → 上级）：${unitChain.join(' → ')}`;
 }
 
 /** One persona's chat over MCP: a connection made on first use, and the model's tool loop per turn. */
@@ -153,7 +165,7 @@ export function mcpPersonaChat(s: Session, llm: LlmConfig, o: McpOptions): Perso
     turn: async (_conversationId: string, history: ChatMessage[], context: Record<string, unknown>): Promise<Turn> => {
       const { client, skill, tools } = await connect();
       const focus = Array.isArray(context.focus) ? (context.focus[0] as { object: string; id: string } | undefined) : undefined;
-      const messages: OpenAiMessage[] = [{ role: 'system', content: systemPrompt(client.instructions, skill, focus) }, ...history.map((m) => ({ role: m.role, content: m.content }))];
+      const messages: OpenAiMessage[] = [{ role: 'system', content: systemPrompt(client.instructions, skill, focus, o.asker) }, ...history.map((m) => ({ role: m.role, content: m.content }))];
       const toolCalls: TurnToolCall[] = [];
       const usage = { input: 0, output: 0 };
       for (let step = 0; step < llm.maxSteps; step++) {

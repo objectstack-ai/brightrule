@@ -17,7 +17,7 @@ import * as aiContexts from './src/ai-contexts';
 import * as pages from './src/pages';
 import * as knowledgeSources from './src/knowledge';
 import { BrightRuleSeedData } from './src/data/seed';
-import { policyHooks } from './src/qa';
+import { policyHooks, policyJobs } from './src/qa';
 
 // Every value a barrel exports, as the list a stack key takes: typed by what
 // the barrel exports, and an empty list while it exports nothing yet.
@@ -82,6 +82,8 @@ export default defineStack({
   // (src/data). Every hook is metadata-only: the app ships no code plugin
   // (brightrule#19).
   hooks: policyHooks,
+  // Finishes the clause cut of a policy one save could not (src/qa/policy-clause.hook.ts).
+  jobs: policyJobs,
   data: BrightRuleSeedData,
 
   // Every directory `objectstack generate` writes into is wired here: its

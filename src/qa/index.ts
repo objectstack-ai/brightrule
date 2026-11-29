@@ -2,7 +2,7 @@ import { PolicyParentHook } from './policy-parent.hook.js';
 import { PolicyTrialHook } from './policy-trial.hook.js';
 import { PolicyCategoryGroupHook } from './policy-category-group.hook.js';
 import { PolicySuggestionIntakeHook } from './policy-suggestion-intake.hook.js';
-import { PolicyClauseSyncHook, PolicyAttachmentClauseSyncHook } from './policy-clause.hook.js';
+import { PolicyClauseSyncHook, PolicyAttachmentClauseSyncHook, PolicyClauseStaleHook, PolicyClauseSyncJob } from './policy-clause.hook.js';
 
 /**
  * Lifecycle hooks of the policy object: refuse a policy that names itself as
@@ -13,4 +13,7 @@ import { PolicyClauseSyncHook, PolicyAttachmentClauseSyncHook } from './policy-c
  * service and the form-inquiry hooks are gone; employees ask in the AI chat,
  * which reads the policy body itself — src/skills/policy-inquiry.skill.ts).
  */
-export const policyHooks = [PolicyParentHook, PolicyTrialHook, PolicyCategoryGroupHook, PolicySuggestionIntakeHook, PolicyClauseSyncHook, PolicyAttachmentClauseSyncHook];
+export const policyHooks = [PolicyParentHook, PolicyTrialHook, PolicyCategoryGroupHook, PolicySuggestionIntakeHook, PolicyClauseStaleHook, PolicyClauseSyncHook, PolicyAttachmentClauseSyncHook];
+
+/** The clause-sync job: finishes the policies a save could not (src/qa/policy-clause.hook.ts). */
+export const policyJobs = [PolicyClauseSyncJob];

@@ -258,6 +258,21 @@ export const Policy = ObjectSchema.create({
     }),
     text_chars: Field.number({ hidden: true, label: '字数', scale: 0, min: 0, group: 'import', description: '正文的字数（码点数）；0 表示还没有正文' }),
     text_tokens: Field.number({ hidden: true, label: 'Token 估算', scale: 0, min: 0, group: 'import' }),
+    // Whether this policy's clauses (brightrule_policy_clause) match its body
+    // and attachments. A change to either sets 待同步; the clause-sync hook sets
+    // 已同步 once every clause is written, and the clause-sync job finishes a
+    // policy one save could not (src/qa/policy-clause.hook.ts). Empty means
+    // never checked and is swept like 待同步.
+    clause_sync_state: Field.select({
+      hidden: true,
+      label: '条款同步',
+      group: 'import',
+      options: [
+        { label: '待同步', value: 'pending', default: true },
+        { label: '已同步', value: 'synced' },
+      ],
+      description: '条款切分是否已与正文、附件一致；由系统维护',
+    }),
     content_hash: Field.text({
       hidden: true,
       label: '内容哈希',

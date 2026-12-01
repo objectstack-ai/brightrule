@@ -39,6 +39,11 @@ import { defineSkill } from '@objectstack/spec';
  * policy whose text the asker's unit also carries is cited from the unit's
  * copy, so the source does not depend on which copy the search ranked.
  *
+ * A search hit already carries `metadata` (policy, owning_unit, clause_hash:
+ * the source's `metadataFields`), so the skill reads those from the hit and
+ * no longer re-queries the clause table for them (brightrule#97). `section_key`
+ * is not indexed with the passage; it is read only when neighbours are wanted.
+ *
  * Phase one has no hand-off to a person (maintainer, 2026-11-24): with no
  * basis the answer says so; the escalation action stays for the form path.
  */
@@ -73,7 +78,7 @@ export const PolicyInquirySkill = defineSkill({
    - 只给了名称：query_records 对象 brightrule_policy，条件 title 包含名称中的关键词，找到后再读正文；找到多份同名或相近的，按 display_name 列出来请员工确认。
    - 这份制度回答不了时，先说明「本制度中未找到相关规定」，再说明你另外查了哪份制度，引用时写清是哪份。
    - 员工问「这个制度讲了什么」：读正文后按章概括要点，列出章节和主要条款号，不要只复述目录字段。
-2. **没有指定制度**：先用 search_knowledge 检索制度条款（按条切分，每条开头写着【单位｜制度名｜附件】章 > 节 > 条）：query 写问题要点，topK 8，groupBy: "clause_hash"，granularity: "record"（同一条文只出一次；带 groupBy 时 granularity 只能是 "record" 或不传，传 "chunk" 会被拒绝）；问题有几个要点时在同一步同时发几次检索，一轮合计最多 3 次。系统提示的「主单位链」列出了单位 id 时，加 scope: [{ object: "sys_business_unit", ids: [链上全部 id] }]；员工明确问另一家单位、或没有单位链时不加。命中结果的 record.id 是条款 id：用一次 query_records 对象 brightrule_policy_clause，where { id: { $in: [这些 id] } }，取 id、policy、owning_unit、section_key、clause_hash，得到所属制度；命中条款不属于本公司时，再 query_records 同一对象 where { clause_hash: { $in: [这些 clause_hash] }, owning_unit: 本公司 id }，有同文条款的，以本公司那份制度为出处。条文完整时可直接据以引用作答；要看同一节的前后条或整张表时，query_records 对象 brightrule_policy_clause，where { policy: 制度 id, section_key: 命中条款的 section_key }，按 seq 排序取 content；要通读时才按上一节 get_record 读那份制度，一轮最多读 2 份全文，同一份不重复读。写出处前，用 query_records 取所引制度的 id、display_name、doc_no、issuance_type、issued_date（结果带 __link）。锁定制度后还缺数字，或准备答「未找到」之前，必须再检一次：scope 改为 [{ object: "brightrule_policy", ids: [候选制度 id] }]；仍没有，去掉 scope 再检一次，命中内容写明适用于提问人所属公司的，按本公司规定作答。片段只覆盖问题一部分时不得只凭片段作答。检索不到相关条款时，再按下面查目录。
+2. **没有指定制度**：先用 search_knowledge 检索制度条款（按条切分，每条开头写着【单位｜制度名｜附件】章 > 节 > 条）：query 写问题要点，topK 8，groupBy: "clause_hash"，granularity: "record"（同一条文只出一次；带 groupBy 时 granularity 只能是 "record" 或不传，传 "chunk" 会被拒绝）；问题有几个要点时在同一步同时发几次检索，一轮合计最多 3 次。系统提示的「主单位链」列出了单位 id 时，加 scope: [{ object: "sys_business_unit", ids: [链上全部 id] }]；员工明确问另一家单位、或没有单位链时不加。命中的 record.id 是条款 id，metadata 有 policy（制度 id）、owning_unit、clause_hash，直接用；没有 metadata 时才按 id 查 brightrule_policy_clause 取这三项。命中条款不属于本公司时，查该对象 where { clause_hash: { $in: [这些 clause_hash] }, owning_unit: 本公司 id }，有同文的，以本公司那份制度为出处。条文完整时可直接引用作答；要看同节前后条或整张表时，先按条款 id 取 section_key，再查该对象 where { policy: 制度 id, section_key }，按 seq 取 content；要通读时才按上一节 get_record 读那份制度，一轮最多读 2 份全文，同一份不重复读。写出处前，用 query_records 取所引制度的 id、display_name、doc_no、issuance_type、issued_date（结果带 __link）。锁定制度后还缺数字，或准备答「未找到」之前，必须再检一次：scope 改为 [{ object: "brightrule_policy", ids: [候选制度 id] }]；仍没有，去掉 scope 再检一次，命中内容写明适用于提问人所属公司的，按本公司规定作答。片段只覆盖问题一部分时不得只凭片段作答。检索不到相关条款时，再按下面查目录。
    查目录：query_records 查制度目录，先缩小范围再挑，不要逐页读完整个目录。每次都带 status = "published"，limit 200，再加：
    - 单位：系统提示的「主单位链」列出了单位 id 时，只查链上单位（本公司及上级）和没填所属单位的制度：{ "$or": [{ "owning_unit": { "$in": [链上全部 id] } }, { "owning_unit": { "$null": true } }] }。员工明确问另一家单位时，改为 display_name 包含那家单位的名称。没有单位链（未分配单位、系统提示里没有提问人）时不加单位条件。
    - 关键词：用 $contains 在 title、summary、body_md 上筛，fields 不带 body_md。与单位条件同用时都放进 $and：{ "status": "published", "$and": [单位条件, { "$or": [关键词条件] }] }。

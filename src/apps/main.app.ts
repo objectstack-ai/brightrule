@@ -41,7 +41,7 @@ const mainApp: UI.App = {
       icon: 'message-circle-question',
       params: {
         title: '有制度上的问题，直接问',
-        subtitle: 'AI 只依据你能看到的已发布制度作答，答复分「结论、依据、出处」，出处可以点开原文。看某一份制度时，点制度页的「问这份制度」。',
+        subtitle: 'AI 只依据你能看到的已发布制度作答，答复分「结论、依据、出处」，出处可以点开原文。看某一份制度时，点制度页页头的「问 AI」。',
         placeholder: '例如：出差住宿每晚最多能报多少？',
         suggestions: [
           '出差住宿每晚最多能报多少？',

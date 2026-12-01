@@ -4,7 +4,7 @@
  * - Earlier user turns (`context_turns`) go first, in the same conversation;
  *   their answers are not graded and their tool calls are not counted.
  * - A pinned question (`pinned_policy`) sends the record as the
- *   conversation's focus, as 「问这份制度」 does in the console.
+ *   conversation's focus, as the record page's 「问 AI」 does in the console.
  * - When the first answer is a clarifying question, the persona answers it
  *   once (`clarify_reply`, else its `self_description`) and the second answer
  *   is the one graded. A second clarifying question is not answered.

@@ -116,7 +116,7 @@ export function parseRpcBody(text: string): { result?: unknown; error?: unknown 
 /** The system prompt an MCP client gives its model: the server's instructions, the skill on the prompt arm, and the pinned record when there is one. */
 export function systemPrompt(instructions: string, skill: string, focus: { object: string; id: string } | undefined, asker?: string): string {
   const pin = focus
-    ? `员工正在看一份制度，并在制度页点了「问这份制度」：对话已钉住这份制度，对象 ${focus.object}，记录 id ${focus.id}。`
+    ? `员工正在看一份制度，并在制度页点了「问 AI」：对话已钉住这份制度，对象 ${focus.object}，记录 id ${focus.id}。`
     : '';
   return [instructions, skill, asker ?? '', pin].filter(Boolean).join('\n\n');
 }

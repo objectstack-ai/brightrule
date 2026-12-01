@@ -60,7 +60,7 @@ export default defineStack({
     'automation',
     'triggers',
     // 'record-context' serves get_record_context, which reads the context pack
-    // behind 「问这份制度」 (src/ai-contexts, ADR-0160).
+    // behind the record page's 「问 AI」 (src/ai-contexts, ADR-0160).
     'record-context',
   ],
 

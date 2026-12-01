@@ -22,13 +22,22 @@
  *   again and fail on their links and attachments. `run` reads the same
  *   account's view to map record ids to keys, so it needs the set too;
  * - policies (`brightrule_policy`, by `policy_no` = corpus key), then their
- *   上级制度 links, then attachments (by policy and `sort_no`).
+ *   上级制度 links, then attachments (by policy and `sort_no`);
+ * - the per-unit sharing rules (`brightrule_policy_unit_<unit>`), last, by the
+ *   app's own reconciler (scripts/sharing/policy-unit-sharing.mjs). Policies
+ *   are private since brightrule#76 and an employee reads the ones of their
+ *   unit and its parents only through these rules; without them every persona
+ *   reads no policy and every search comes back empty (brightrule#93). It runs
+ *   with `--skip-policies` too, since the policies may be from an earlier
+ *   load, and a failure stops setup: an environment without the rules gives
+ *   numbers that mean nothing.
  *
  * Use an environment kept for evaluation: policies already there that the
  * corpus does not name are left as they are and crowd the catalog.
  */
 import { textStats } from '../../../src/data/document-text.js';
 import type { Corpus, CorpusPolicy, Unit } from '../schema.js';
+import { reconcilePolicyUnitRules, type ApiRequest } from '../../sharing/policy-unit-sharing.mjs';
 import { call, failure, idOf, listAll, pool, signIn, type Session } from './http.js';
 
 export interface SetupOptions {
@@ -51,6 +60,8 @@ export interface SetupResult {
   personas: number;
   policies: { created: number; updated: number };
   attachments: number;
+  /** The per-unit sharing rules after this run: how many were written, removed, or already right. */
+  sharingRules: { created: number; updated: number; removed: number; unchanged: number };
   warnings: string[];
 }
 
@@ -248,6 +259,38 @@ export async function grantSelf(s: Session, set: string): Promise<boolean> {
   return true;
 }
 
+/** One call relative to `/api/v1` as the signed-in session, in the shape the sharing reconciler takes. */
+export function apiRequest(s: Session): ApiRequest {
+  const origin = new URL(s.baseUrl).origin;
+  return (method, path, body) =>
+    fetch(`${s.baseUrl}/api/v1${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', accept: 'application/json', origin, cookie: s.cookie },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+}
+
+/**
+ * Write the per-unit sharing rules the policies in the environment need, as
+ * the administrator. Throws when a rule cannot be written: the usual cause is
+ * an administrator without `manage_sharing`, which `brightrule_policy_admin`
+ * does not grant.
+ */
+export async function reconcileSharing(s: Session, o: Pick<SetupOptions, 'log'>): Promise<SetupResult['sharingRules']> {
+  let r;
+  try {
+    r = await reconcilePolicyUnitRules(apiRequest(s), { log: (line) => o.log(`sharing rules: ${line}`) });
+  } catch (e) {
+    throw new Error(
+      `sharing rules: ${e instanceof Error ? e.message : String(e)}. Without them no persona reads any policy. `
+      + 'The administrator setup signs in as needs `manage_sharing` (a platform administrator has it) and must see every policy.',
+    );
+  }
+  const counts = { created: r.created.length, updated: r.updated.length, removed: r.removed.length, unchanged: r.unchanged.length };
+  o.log(`sharing rules: ${r.units} unit(s) own ${r.policies} policies; ${counts.created} created, ${counts.updated} updated, ${counts.removed} removed, ${counts.unchanged} unchanged`);
+  return counts;
+}
+
 export async function setupEnvironment(corpus: Corpus, o: SetupOptions): Promise<SetupResult> {
   const warnings: string[] = [];
   const adminSet = o.adminPermissionSet ?? 'brightrule_policy_admin';
@@ -256,11 +299,13 @@ export async function setupEnvironment(corpus: Corpus, o: SetupOptions): Promise
   const unitIds = await upsertUnits(o.admin, corpus, o);
   await setupPersonas(o.admin, corpus, unitIds, o, warnings);
   const loaded = o.skipPolicies ? { created: 0, updated: 0, attachments: 0 } : await loadPolicies(o.admin, corpus, unitIds, o);
+  const sharingRules = await reconcileSharing(o.admin, o);
   return {
     units: corpus.units.length,
     personas: corpus.personas.length,
     policies: { created: loaded.created, updated: loaded.updated },
     attachments: loaded.attachments,
+    sharingRules,
     warnings,
   };
 }

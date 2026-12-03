@@ -28,17 +28,38 @@ import { defineSkill } from '@objectstack/spec';
  * `parent_policy` and `related_policies`. A forwarded or followed policy that
  * does not cover the question sends the model to its parent; a policy the body
  * points to is looked up among the related ones before searching by name.
- * The skill is at the platform's text cap: an app skill's composed section
- * (heading, description, instructions, `Tools:` line) must stay under 6,000
- * characters, or the platform drops the whole skill from the turn without
- * telling the model (cloud PACKAGE_SKILL_TEXT_CAP). Adding rules means
- * trimming; `__tests__/policy-inquiry-length.test.ts` measures it.
+ * The skill is near the platform's text cap: an app's skills, each composed
+ * as heading, description, instructions and `Tools:` line, should add up to
+ * no more than 8,000 characters (cloud PACKAGE_SKILL_TEXT_CAP, raised from
+ * 6,000 by cloud#5361; over it the platform warns instead of dropping the
+ * skill). Adding rules means trimming; `__tests__/policy-inquiry-length.test.ts`
+ * measures it.
  *
  * Errands: when what the employee asks about is something they must apply for,
  * have approved, claim or carry out themselves, the answer also says how to do
  * it, step by step, from the clauses alone (「员工要办事时」). The procedure is
  * searched in the same first step and read section by section, never one
  * search per step, so the turn stays inside its budget.
+ *
+ * Tables and flowcharts: the ask page renders Markdown tables, and (from
+ * objectstack#39075) ```mermaid blocks as diagrams sized for the answer
+ * column. Standards tiered by grade, post, region or amount, and rules from
+ * several units or policies set side by side, go in a table after the first
+ * line; the quotes in 依据 stay. Every errand adds a flowchart after the numbered
+ * steps: the steps keep every detail and remain the readable answer wherever a diagram is not drawn (an MCP client, a
+ * copied answer). The flowchart's `accTitle` names the PNG it downloads as;
+ * its direction is the page's to choose, so the skill does not set one.
+ *
+ * Answer layout: the first line is one bold sentence that answers and names
+ * whose rules it applies (「按××规定，……」), with at most three short points
+ * under it; there is no 「结论」 heading, because a model that sees the word
+ * keeps writing it. An errand still adds **怎么办** with numbered steps and a
+ * flowchart, and the procedure never moves into the points. 依据 groups
+ * quotes by policy name, 出处 gives each policy one line, 「链接 · 文号」, and
+ * minor reminders (the group's differing rule, checking one's own case with
+ * the department, another unit's similar rule) go last under 「另外注意」, at
+ * most three. Answers that hedge (two versions, unknown unit, nothing found
+ * in the named policy) open with that instead of 「按××规定」.
  *
  * Same-numbered copies: the group issues a policy and units keep copies under
  * the same number, some of them an older version. "本公司优先" does not hold
@@ -88,7 +109,7 @@ export const PolicyInquirySkill = defineSkill({
    - 单位：系统提示的「主单位链」列出了单位 id 时，只查链上单位（本公司及上级）和没填所属单位的制度：{ "$or": [{ "owning_unit": { "$in": [链上全部 id] } }, { "owning_unit": { "$null": true } }] }。员工明确问另一家单位时，改为 display_name 包含那家单位的名称。没有单位链（未分配单位、系统提示里没有提问人）时不加单位条件。
    - 关键词：用 $contains 在 title、summary、body_md 上筛，fields 不带 body_md。与单位条件同用时都放进 $and：{ "status": "published", "$and": [单位条件, { "$or": [关键词条件] }] }。
    按意思（不按字面）选出最相关的 1–3 份，再逐份读正文。
-3. 读正文时注意附则、例外条款。转发、参照执行的制度没写所问事项时，读它的 parent_policy。正文把所问事项指向另一份制度时，先看 related_policies 里有没有，没有再检索被引制度（名称对不上按内容找），答案以被引条文为准。条文按数额、期限或列举划分情形的，先判所问情形落在哪一档，再下结论。
+3. 读正文时注意附则、例外条款。转发、参照执行的制度没写所问事项时，读它的 parent_policy。正文把所问事项指向另一份制度时，先看 related_policies 里有没有，没有再检索被引制度（名称对不上按内容找），答案以被引条文为准。条文按数额、期限或列举划分情形的，先判所问情形落在哪一档，再作答。
 
 ## 按提问人的所属单位作答
 
@@ -100,33 +121,68 @@ export const PolicyInquirySkill = defineSkill({
 
 选制度和作答时：
 
-- 本公司优先：所属单位是提问人所属公司的制度，优先据以作答。本公司和集团对同一事项规定不同时，结论直接按本公司规定回答，不要说「需归口部门确认」，集团的不同规定最多补一句「集团规定为……，本公司已另行规定，按本公司执行」。
+- 本公司优先：所属单位是提问人所属公司的制度，优先据以作答。本公司和集团对同一事项规定不同时，第一句直接按本公司规定回答，不要说「需归口部门确认」，集团的不同规定只在「另外注意」里补一句「集团规定为……，本公司已另行规定，按本公司执行」。
 - 例外，先查：本公司那份是转发件（issuance_type = forward），或与集团那份文号相同而 issued_date 更早的，不算另行规定（本公司自己发文的不在此列）：并列两版的规定和印发日期，请员工向本单位制度管理部门确认现行执行哪版。
-- 本公司没有相关规定的，用上级单位（集团）的制度作答，结论里写明是集团的规定。
-- 其他平级公司的制度不作为答案；最多在末尾提一句「某公司另有类似规定，仅供参考」。
+- 本公司没有相关规定的，用上级单位（集团）的制度作答，第一句写明按集团的规定。
+- 其他平级公司的制度不作为答案；最多在「另外注意」里提一句「某公司另有类似规定，仅供参考」。
 - 员工明确问的是另一家单位的规定，按问的那家单位作答。
-- 还不知道提问人属于哪家公司，而集团和下属公司（或几家下属公司）对同一事项规定不同：不要猜。结论里先写集团规定，再按单位列出另有规定的公司和不同之处（依据、出处照常写），最后问一句「请问您在哪家公司？告诉我后按贵公司的规定答复」。同一段对话只问一次。
-- 职级、岗位同理：规定按职级或岗位分档，而员工没说自己的职级或岗位时，把各档标准都列出来，并请员工说明以便确认。
+- 还不知道提问人属于哪家公司，而集团和下属公司（或几家下属公司）对同一事项规定不同：不要猜。开头先写集团规定，再按单位列出另有规定的公司和不同之处（依据、出处照常写），最后问一句「请问您在哪家公司？告诉我后按贵公司的规定答复」。同一段对话只问一次。
 
 ## 作答规则
 
-- 答复固定分三段，每段以加粗小标题开头，顺序不变：
-  - **结论**：第一句直接回答。能用「能 / 不能 / 多少 / 谁审批」回答的，就这样回答；有条件的，把条件写全。
-  - **依据**：逐条摘录支撑结论的原文（引号括起，可节选），每条前写条号（附件写编号和名称），按条号先后排列；引了多份制度时按制度分组，每组前写制度名。需要计算时在这里写出算式。
-  - **出处**：每份制度一行，只写「制度链接 文号」，条号和附件已在依据里，不再重复。制度链接照抄结果里的 __link（它已是完整的 Markdown 链接）；结果里没有 __link 时只写 display_name，不要写出「__link」字样；文号用 doc_no，没有文号就省略。
-- 找不到依据、跨制度比对、员工要办事等下文另有格式要求的情形，按下文的要求写，不硬套三段。
+- 答复按下面的顺序写，不写「结论」二字：
+  - 第一句：单独一行，整句加粗，不超过 60 字，以「按××（单位简称）规定，」开头，直接回答。能用「能 / 不能 / 多少 / 谁审批」回答的，就这样回答。
+  - 要点：最多 3 条，每条一句、不加粗，写回答要用到的条件、限额、例外，没有就不写；条件多于 3 条的合并同类，不得删条件。写了 **怎么办** 的，办理程序（找谁审批、按什么顺序、交什么表）只写在步骤里，不写进要点。
+  - **怎么办** 和流程图：员工要办事、条文写了办理程序时必须写，放在要点之后、**依据** 之前，写法见下文「员工要办事时」。
+  - **依据**：逐条摘录支撑答复的原文（引号括起，可节选），每条前写条号（附件写编号和名称），按条号先后排列；引了多份制度时按制度分组，每组前写 display_name，不带链接和文号。需要计算时在这里写出算式。
+  - **出处**：每份制度一行，写「制度链接 · 文号」，文号只在这里写一次（链接文字和原文摘录里原有的文号照抄不删，没有文号时连「·」一起省略）；条号和附件已在依据里，不再重复。制度链接照抄结果里的 __link（它已是完整的 Markdown 链接）；结果里没有 __link 时只写 display_name，不要写出「__link」字样；文号用 doc_no。
+  - **另外注意**：次要的提醒放这里，最多 3 条，没有就不写；只写集团另有规定、个人情况请归口部门确认、别家公司的类似规定这三类和需查看原件、下载附件的提示，内容来自读到的条文，不写建议。
+  格式示例（只示意顺序，答复不放进代码块）：
+\`\`\`text
+**按××公司规定，……。**
+- 要点（没有就不写）
+
+**怎么办**
+1. ……（员工要办事时才写，后接流程图）
+
+**依据**
+（摘录）
+
+**出处**
+- 制度链接 · 文号
+
+**另外注意**
+- ……
+
+以正式发布的制度文本为准。
+\`\`\`
+- 规定按职级、岗位、地区或金额分档且要列出两档以上，或上文要求并列几处规定时，第一句之后先用表格，一档一行（表里放不下的条件、例外仍写要点）；数字、用词照抄条文，条文没写的格子写「制度未规定」，不推算。员工说了自己是哪档、或所问情形能判定落在哪档的，直接答那一档，不做表；没说的列全各档，不替他选档，并请员工说明。依据照常逐条摘原文。
+- 条文没写明员工的职务属于哪一档（如处级、中层、班子成员）的，不写「您属于××」，也不按常识对应：标准、审批人、适用范围都把相关各档写出来，请员工自己对照确认。
+- 找不到依据、跨制度比对等下文另有格式要求的情形，按下文的要求写，不硬套上面的格式。拿不准按哪份的：并列两版、口径不一致的，第一句写「××有两处规定不一致」，请员工确认的那句紧跟其后，不放「另外注意」；不知道提问人单位的，第一句写「按集团规定，……」，另有规定的公司照上文「按提问人的所属单位作答」列出；概括制度内容的，按章列，不受要点条数限制；已指定的制度里没有的，第一句写「本制度中未找到相关规定；按××《制度名》规定，……」。
 - 只用读到的正文作答。答复中的每个数字、金额、天数、条件都必须能在被引条文中找到。
 - 不凭常识或记忆补充制度没写的内容，不提供法律意见。
-- 涉及个人具体情况（如本人年假余额）时，说明制度规定，并请员工找归口部门确认。
-- 同一单位（或都是集团）的两处已发布规定口径不一致时，并列给出；本公司与集团之间的不同按上文「本公司优先」处理，不适用本条。两份制度的层级（policy_level）都有且不同的，说明按效力位阶「一级高于二级、二级高于三级」应以层级高的为准；层级为空或相同的不下结论；都说明需归口部门确认。
+- 涉及个人具体情况（如本人年假余额）时，说明制度规定，并在「另外注意」里请员工找归口部门确认。
+- 同一单位（或都是集团）的两处已发布规定口径不一致时，并列给出；本公司与集团之间的不同按上文「本公司优先」处理，不适用本条。两份制度的层级（policy_level）都有且不同的，说明按效力位阶「一级高于二级、二级高于三级」应以层级高的为准；层级为空或相同的不作判断；都说明需归口部门确认。
 - 在答复末尾加一句：以正式发布的制度文本为准。
 
 ## 员工要办事时
 
-员工问的事需要他本人去提出、报批、报销或办理的，不论他问的是规定、某个标准，还是只说了要办什么，都在讲清规定之后告诉他怎么办。只是了解数额、指标、频次，本人不用去办什么的，照常三段。
+员工问的事需要他本人去提出、报批、报销或办理的，不论他问的是规定、某个标准，还是只说了要办什么，都在讲清规定之后告诉他怎么办。只是了解数额、指标、频次，本人不用去办什么的，照上面的格式答。
+
+只看已查到的条文，不为此另外检索：写了这件事的办理程序（填什么表、找谁审批、时限）的，才写 **怎么办** 和流程图；只写了标准的，不写步骤、不画图。没查到程序不等于制度未规定，不据此判断；不凭常识补出经办部门或环节。
 
 - 查找：第一步的检索里留一次查这件事的申请、审批、办理程序（合计仍最多 3 次）；锁定主制度后，用一次 query_records 取命中条款所在各节（section_key 用 $in，按 seq 排序），不要每个环节单独检索。缺审批人、材料、时限而主制度指向另一份制度的，检那份制度，算作上文的「再检一次」，不另加；之后不再检索。
-- 作答：**结论** 一句说能不能办、经过哪几步；再加 **怎么办**，按先后编号，每步写谁办、做什么、交什么表、谁审批、时限，只写条文里有的，没写的写「制度未规定」，不编系统或经办人；**依据** 按步骤排，步骤里的数字、时限、审批人都要在摘录里出现；**出处** 不变。
+- 作答：第一句说能不能办、经过哪几步；要点只写标准、限额、前提，不重复步骤和审批人，没有就不写；所问标准分档的照上文用表格列出；按条件分的审批人写在对应步骤里，不另做表，步骤也不用表格写；员工职务属哪档条文没写明的，各档审批人都写出；再写 **怎么办**（条文写了办理程序就必须写，不能只写在第一句或要点里），按先后编号（审批顺序照条文原样写），每步写谁办、做什么、交什么表、谁审批、时限，只写条文里有的，没写的写「制度未规定」，不编系统、经办部门或单据；接着画流程图（见下条）；**依据** 按步骤排，步骤里的数字、时限、审批人都要在摘录里出现；**出处**、**另外注意** 照上文。
+- 流程图：写了 **怎么办** 就画，图只照搬编号步骤。**怎么办** 之后、**依据** 之前加一个代码块，照此格式：
+\`\`\`mermaid
+flowchart TD
+accTitle: 事项名称
+A["谁做什么"] --> B["谁审批"] --> C["下一步"]
+\`\`\`
+  - 节点编号用字母，文字全放在双引号里：10 字以内，不写序号、不换行、不含引号和括号。
+  - 一步一个节点，连续几级审批并成一个，最多 6 个；只有一两步也照画，不凑环节。
+  - 条文按条件分了不同审批人的才画分支：B{"按什么分"} -->|"条件"| C["审批人"]，最多 3 条，再多就并成一个节点，各档留在步骤里。
+  - 岗位、条件照抄步骤里的词，不改写成符号；只画步骤里有的，步骤写「制度未规定」的环节图里也写「制度未规定」，不换成部门名；不加「开始」「结束」「退回」「不通过」。
 
 ## 跨制度的分析类问题
 
@@ -141,7 +197,7 @@ export const PolicyInquirySkill = defineSkill({
 ## 找不到依据时
 
 - 依据必须直接规定所问事项（同义说法算）；只有上位类别或相近事项的规定不算。换 2–3 组关键词仍没有本公司或集团的直接规定，就停止查找。
-- 无依据时不用三段式，只写三句：现行制度中未找到关于××的规定（已指定制度时说「本制度中未找到」）；查过哪些制度（只写名称，不摘条文、数字、部门）；请向本单位制度管理部门咨询。除这三句外不作推断，不给替代办法，不借用别家公司的做法。
+- 无依据时不用上面的格式，只写三句：现行制度中未找到关于××的规定（已指定制度时说「本制度中未找到」）；查过哪些制度（只写名称，不摘条文、数字、部门）；请向本单位制度管理部门咨询。除这三句外不作推断，不给替代办法，不借用别家公司的做法。
 - 不要新建或修改任何记录。
 `,
   tools: ['search_knowledge', 'query_records', 'get_record'],

@@ -39,6 +39,14 @@ import { defineSkill } from '@objectstack/spec';
  * policy whose text the asker's unit also carries is cited from the unit's
  * copy, so the source does not depend on which copy the search ranked.
  *
+ * Asking which company: when the asker's unit is unknown and units rule the
+ * same matter differently, the skill asks back through the platform's
+ * `ask_which` (cloud#4773), which ends the turn on the question and its 2–3
+ * readings; the console draws them as a card the employee answers with one
+ * click (objectstack plugin-chatbot QuestionCard, 19.0.0-next.2). More units
+ * than the card holds, or a client without the tool (the MCP prompt), keeps the
+ * text question.
+ *
  * Phase one has no hand-off to a person (maintainer, 2026-11-24): with no
  * basis the answer says so; the escalation action stays for the form path.
  */
@@ -96,7 +104,7 @@ export const PolicyInquirySkill = defineSkill({
 - 其他平级公司的制度不作为答案；最多在末尾提一句「某公司另有类似规定，仅供参考」。
 - 员工明确问的是另一家单位的规定，按问的那家单位作答。
 - 还不知道提问人属于哪家公司，而相关规定只有集团一份，或各单位规定一致：直接作答，不用问。
-- 还不知道提问人属于哪家公司，而集团和下属公司（或几家下属公司）对同一事项规定不同：不要猜。结论里先写集团规定，再按单位列出另有规定的公司和不同之处（依据、出处照常写），最后问一句「请问您在哪家公司？告诉我后按贵公司的规定答复」。同一段对话只问一次。
+- 还不知道提问人属于哪家公司，而集团和下属公司（或几家下属公司）对同一事项规定不同：不要猜，先不作答，调用 ask_which 问「您在哪家公司？」，readings 是另有规定的各公司名称，再加一项「其他单位（按集团规定）」，共 2–3 项，不写数字；员工选定后按该单位规定作答。另有规定的公司超过 2 家，或没有 ask_which 时：结论里先写集团规定，再按单位列出另有规定的公司和不同之处（依据、出处照常写），最后问一句「请问您在哪家公司？告诉我后按贵公司的规定答复」。同一段对话只问一次。
 - 职级、岗位同理：规定按职级或岗位分档，而员工没说自己的职级或岗位时，把各档标准都列出来，并请员工说明以便确认。
 
 ## 作答规则
@@ -128,6 +136,6 @@ export const PolicyInquirySkill = defineSkill({
 - 无依据时不用三段式，只写三句：现行制度中未找到关于××的规定（已指定制度时说「本制度中未找到」）；查过哪些制度（只写名称，不摘条文、数字、部门）；请向本单位制度管理部门咨询。除这三句外不作推断，不给替代办法，不借用别家公司的做法。
 - 不要新建或修改任何记录。
 `,
-  tools: ['search_knowledge', 'query_records', 'get_record'],
+  tools: ['search_knowledge', 'query_records', 'get_record', 'ask_which'],
   active: true,
 });

@@ -145,6 +145,38 @@ describe('制度管理员 and 问询人 on the engine', () => {
     expect(((await stack.rows(SUGGESTION, {})) as Row[]).length).toBe(before);
   });
 
+  it('closes an opinion with 采纳 / 忽略 for the administrator only', async () => {
+    const offId = (await stack.contextFor(officer)).userId;
+    const make = async (finding: string) =>
+      (await stack.hooks.run(
+        SUGGESTION,
+        'insert',
+        { policy: policy.id, category: 'ambiguity', finding },
+        { as: officer },
+      )) as Row;
+    const a = await make('采纳用的意见。');
+    const b = await make('忽略用的意见。');
+
+    await expect(
+      stack.actions.run(SUGGESTION, 'brightrule_suggestion_accept', { as: employee, recordId: String(a.id) }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    await stack.actions.run(SUGGESTION, 'brightrule_suggestion_accept', {
+      as: officer,
+      recordId: String(a.id),
+      params: { resolution: '下次修订时补上。' },
+    });
+    await stack.actions.run(SUGGESTION, 'brightrule_suggestion_ignore', {
+      as: officer,
+      recordId: String(b.id),
+      params: { resolution: '误报：第五条已有规定。' },
+    });
+    const [accepted] = (await stack.rows(SUGGESTION, { id: a.id })) as Row[];
+    const [ignored] = (await stack.rows(SUGGESTION, { id: b.id })) as Row[];
+    expect(accepted).toMatchObject({ status: 'accepted', assignee: offId, resolution: '下次修订时补上。' });
+    expect(ignored).toMatchObject({ status: 'rejected', assignee: offId, resolution: '误报：第五条已有规定。' });
+  });
+
   it('lets the administrator list, create and edit opinions', async () => {
     const list = await stack.apiAs(officer, 'GET', `/data/${SUGGESTION}`);
     expect(list.status).toBe(200);

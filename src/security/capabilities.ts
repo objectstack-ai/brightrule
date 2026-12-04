@@ -42,3 +42,19 @@ export const PolicyMaintainCapability = defineCapability({
   description: '在导航中看到「制度维护」（全部制度，含草稿）',
   scope: 'org',
 });
+
+/** Name of the 制度意见处理 capability, for the two handling actions and the set that grants it. */
+export const SUGGESTION_HANDLE_CAPABILITY = 'brightrule.suggestion_handle';
+
+/**
+ * 制度意见处理 — close an opinion with 「采纳」 or 「忽略」
+ * (src/actions/handle-suggestion.action.ts). The action bodies run trusted and
+ * pass field permissions, so this capability is their only gate. Granted by
+ * 制度管理员 (`brightrule_policy_admin`) only.
+ */
+export const SuggestionHandleCapability = defineCapability({
+  name: SUGGESTION_HANDLE_CAPABILITY,
+  label: '制度意见处理',
+  description: '在制度意见上点「采纳」「忽略」，结束一条意见',
+  scope: 'org',
+});

@@ -1,6 +1,6 @@
 import { definePermissionSet } from '@objectstack/spec/security';
 import { SUGGESTION_TRIAGE_FIELDS } from './suggestion-fields.js';
-import { POLICY_DIAGNOSE_CAPABILITY, POLICY_MAINTAIN_CAPABILITY } from './capabilities.js';
+import { POLICY_DIAGNOSE_CAPABILITY, POLICY_MAINTAIN_CAPABILITY, SUGGESTION_HANDLE_CAPABILITY } from './capabilities.js';
 
 /** Everything on one object: read and edit every record, past sharing, and read every field (protocol 19: View All / Modify All no longer vote on fields). */
 const ALL = {
@@ -53,7 +53,7 @@ export const PolicyAdminPermissionSet = definePermissionSet({
       { readable: true, editable: true },
     ]),
   ),
-  systemPermissions: [POLICY_DIAGNOSE_CAPABILITY, POLICY_MAINTAIN_CAPABILITY],
+  systemPermissions: [POLICY_DIAGNOSE_CAPABILITY, POLICY_MAINTAIN_CAPABILITY, SUGGESTION_HANDLE_CAPABILITY],
   rowLevelSecurity: [
     {
       name: 'brightrule_policy_admin_all_policies',

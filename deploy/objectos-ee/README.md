@@ -1,6 +1,6 @@
 # 在 ObjectOS 企业版上运行明规
 
-明规没有代码插件（条款索引、知识服务、向量检索和表单问询已在 brightrule#19 下线），只有元数据和纯元数据的钩子。所以直接用官方企业版镜像，挂上明规的制品即可，不用再构建派生镜像。
+明规只有元数据和纯元数据的钩子，没有代码插件，所以直接使用官方企业版镜像，把明规的制品挂进去即可。
 
 ## 产出制品
 
@@ -29,13 +29,12 @@ pnpm build        # 产出 dist/objectstack.json
    离线交付时用 `docker save` 打包企业版镜像，`dist/` 单独拷过去。明规更新时只需替换 `dist/` 并重启容器。
 
 4. 启动日志里应看到 `ObjectOS Enterprise — LICENSED`。
-5. 在 Console 的「系统设置 → AI」里选 DeepSeek（OpenAI 兼容），填 API key，模型用 `deepseek-flash`。
-6. 首个注册的账号是管理员（单组织部署）。
+5. 在 Console 的「系统设置 → AI」里配置大模型：
+   - **对话模型**：选择提供商（例如 DeepSeek 或其他兼容 OpenAI 接口的服务），填 API key 和模型名。
+   - **嵌入模型（embedder）**：「制度条款知识库」用它检索条款。不配置也能问询，但会改为按制度目录查找，效果较差。
+6. 首个注册的账号是管理员（单组织部署）。为制度维护人员分配「制度管理员」权限集，为普通员工分配「问询人」权限集，并把员工归属到各自所属的业务单元。
+7. 导入制度后，运行一次单位共享脚本（见仓库根目录 README 的「部署」一节），让各单位的制度按单位隔离可见。
 
-## 现状与限制
+## 条款同步
 
-- **AI 对话（`ask`）用不上本应用的技能**：平台的 `ask` 不加载应用技能，目前对话的回答来自 `ask` 自带的数据查询能力。见 [objectstack-ai/cloud#4935](https://github.com/objectstack-ai/cloud/issues/4935)。
-- 选 DeepSeek 时 `ask` 的 `query_data` 工具每次都会失败（DeepSeek 不支持 `json_schema` 结构化输出），模型会改用别的工具，多耗一轮。见 [objectstack-ai/cloud#4934](https://github.com/objectstack-ai/cloud/issues/4934)。
-- **MCP**（`/api/v1/mcp`）上「制度问询」技能会作为提示词 `brightrule-brightrule_policy_inquiry` 下发，外部客户端可以直接用，走制度目录加读正文的路线。
-
-评测数据见 [`docs/evaluation-2026-11-23.md`](../../docs/evaluation-2026-11-23.md)（评测时还有表单问询和向量检索，已下线）。
+制度发布或修改正文后，系统会自动把制度切成条款，写入「制度条款知识库」。大制度在保存时切不完的部分，由定时任务 `brightrule_policy_clause_sync` 继续处理，所以环境需要开启定时任务（私有部署设置 `OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true`）。

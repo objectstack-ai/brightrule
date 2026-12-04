@@ -60,7 +60,7 @@ export default defineStack({
     'automation',
     'triggers',
     // 'record-context' serves get_record_context, which reads the context pack
-    // behind 「问这份制度」 (src/ai-contexts, ADR-0160).
+    // behind the record page's 「问 AI」 (src/ai-contexts, ADR-0160).
     'record-context',
   ],
 
@@ -101,7 +101,11 @@ export default defineStack({
   permissions: exportsOf(permissions),
   // The authorization capabilities this app defines (ADR-0066 D1); the
   // permission sets above grant them, actions require them.
-  capabilities: [capabilities.PolicyDiagnoseCapability, capabilities.PolicyMaintainCapability],
+  capabilities: [
+    capabilities.PolicyDiagnoseCapability,
+    capabilities.PolicyMaintainCapability,
+    capabilities.SuggestionHandleCapability,
+  ],
   datasets: exportsOf(datasets),
   aiContexts: exportsOf(aiContexts),
   pages: exportsOf(pages),

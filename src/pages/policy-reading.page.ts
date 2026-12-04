@@ -5,7 +5,7 @@ import { definePage } from '@objectstack/spec/ui';
  *
  * 平台默认的记录页把字段和相关列表左右各占一半，正文挤在左栏一大串字段下面。
  * 这里改成整宽、以读正文为主：
- * - 标题栏（含「问这份制度」「编辑」等按钮）下面一行要紧信息：文号、所属单位、
+ * - 标题栏（含「问 AI」「编辑」等按钮）下面一行要紧信息：文号、所属单位、
  *   分类、层级、生效日期；
  * - 页签默认打开「正文」，正文占整宽、单栏；
  * - 附件、全部字段（制度信息）、下级制度、制度意见各在一个页签里。
@@ -127,6 +127,9 @@ export const PolicyReadingPage = definePage({
                       relationshipField: 'policy',
                       title: '制度意见',
                       columns: ['suggestion_no', 'article', 'finding', 'status'],
+                      // Only the opinions still open; 「查看全部」 lists the
+                      // closed ones (已采纳 / 不采纳 / 重复) too.
+                      filter: [{ field: 'status', operator: 'in', value: ['triage', 'open', 'discussing'] }],
                     },
                   },
                 ],

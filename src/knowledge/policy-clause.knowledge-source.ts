@@ -17,6 +17,10 @@ import { KnowledgeSourceSchema, type KnowledgeSource } from '@objectstack/spec/a
  *   served and the skill falls back to the catalog route.
  * - `clause_hash` lets a search group identical clauses that several units
  *   carry (`groupBy`); `owning_unit` lets it scope by the asker's unit chain.
+ * - `retrieval.mode: 'vector'`: search ranks clauses by meaning alone, not the
+ *   store's default (hybrid on pgvector and Turso). Read on every search, so
+ *   changing it rebuilds nothing; a store that does not run the mode refuses
+ *   the source rather than searching another way.
  *
  * Egress: the first build sends every clause's text to the embedding provider.
  */
@@ -30,5 +34,6 @@ export const PolicyClauseKnowledgeSource: KnowledgeSource = KnowledgeSourceSchem
     content: ['content'],
     metadataFields: ['policy', 'owning_unit', 'clause_hash', 'kind', 'title'],
     split: { strategy: 'whole' },
+    retrieval: { mode: 'vector' },
   },
 });

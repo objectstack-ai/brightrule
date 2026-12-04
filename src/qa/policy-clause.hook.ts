@@ -19,7 +19,10 @@ import { defineHook } from '@objectstack/spec/data';
  *   「注」 line right after a table stays with it;
  * - an attachment whose table puts 「附件N」/「附表N」 in its first cell starts a
  *   new attachment there (the source wrote several attachments in one file);
- * - every clause begins with 【单位｜制度名｜附件N《名称》】章 > 节 > 条.
+ * - every clause begins with 【单位｜制度名｜附件N《名称》】章 > 节 > 条; an
+ *   external rule (制度层级 national / provincial / city) has no unit and is
+ *   labelled 【国家规定｜…】【省级规定｜…】【市级规定｜…】 instead
+ *   (docs/external-regulations.md), and a change of level recuts it.
  *
  * Writes go in place by sequence (update, then insert the new tail, then
  * delete the leftover tail), so an edit does not send every clause to the
@@ -39,7 +42,7 @@ if (isAtt) {
   }
 } else {
   const inp = ctx.input || {};
-  if (ctx.event === 'afterUpdate' && !['body_md', 'title', 'owning_unit', 'status'].some((k) => k in inp)) return;
+  if (ctx.event === 'afterUpdate' && !['body_md', 'title', 'owning_unit', 'status', 'policy_level'].some((k) => k in inp)) return;
   policyId = (ctx.result && ctx.result.id) || (ctx.previous && ctx.previous.id) || inp.id;
 }
 if (!policyId) return;
@@ -55,6 +58,8 @@ if (policy && policy.status === 'published') {
     const u = await ctx.api.object('sys_business_unit').findOne({ where: { id: unitId } });
     unitName = (u && u.name) || '';
   }
+  const RULE = { national_rule: '国家规定', provincial_rule: '省级规定', municipal_rule: '市级规定' };
+  if (RULE[policy.policy_level]) unitName = RULE[policy.policy_level];
   const ART = /^\\s*\\*{0,2}\\s*(第[一二三四五六七八九十百零〇两\\d]+条)\\s*\\*{0,2}/;
   const NUM = /^\\s*(\\d+(?:\\.\\d+){1,4}|[一二三四五六七八九十]+、|（[一二三四五六七八九十]+）|\\d+[、.．]|\\d+）|[①②③④⑤⑥⑦⑧⑨⑩])\\s*\\S/;
   const HEAD = /^(#{1,6})\\s+(.*)$/;

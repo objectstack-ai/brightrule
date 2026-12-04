@@ -144,14 +144,26 @@ export const Policy = ObjectSchema.create({
     // 三层级 — and the order of precedence: a level-1 policy prevails over a
     // level-2 one, a level-2 over a level-3 (第四条). The info table's own
     // wording (「三级经营制度」…) stays in the body's 制度信息 table.
+    //
+    // 外部规定 (docs/external-regulations.md): national, provincial and city
+    // laws and rules the policies refer to (「按国家规定执行」) are stored here
+    // too, marked by one of the three `*_rule` levels. Such a record is not a
+    // policy of any unit: it has no owning unit, category or 大类, is read by
+    // everyone through its own sharing rule, and the AI answers from it only
+    // where the policies say nothing or defer to the state. The 1-2-3 order of
+    // precedence holds between policies only. Every list of "policies" leaves
+    // these three levels out; a missing level is a policy, not a rule.
     policy_level: Field.select({
       label: '制度层级',
       group: 'basic',
-      description: '一级效力高于二级，二级高于三级；制度信息表里的原写法（如「三级管理制度」）留在正文的制度信息表里',
+      description: '一级效力高于二级，二级高于三级；制度信息表里的原写法（如「三级管理制度」）留在正文的制度信息表里。国家、省级、市级规定是外部法规，不是本集团的制度，不填所属单位和分类',
       options: [
         { label: '一级（公司基本管理制度）', value: 'level_1' },
         { label: '二级（部门基本制度）', value: 'level_2' },
         { label: '三级（配套管理细则）', value: 'level_3' },
+        { label: '国家规定（法律法规）', value: 'national_rule' },
+        { label: '省级规定', value: 'provincial_rule' },
+        { label: '市级规定', value: 'municipal_rule' },
       ],
     }),
     // A lookup to the platform's business unit (sys_business_unit), so the

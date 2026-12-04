@@ -59,7 +59,11 @@ const mainApp: UI.App = {
       icon: 'book-open',
       requiredPermissions: [POLICY_MAINTAIN_CAPABILITY],
       children: [
-        { id: 'brightrule_policy_nav', type: 'object', objectName: Policy.name, label: '全部制度', icon: 'book-open' },
+        // Every record, drafts included: the maintainers' register.
+        { id: 'brightrule_policy_nav', type: 'object', objectName: Policy.name, label: '制度台账', icon: 'book-open' },
+        // 国家、省级、市级规定 (docs/external-regulations.md): employees read them
+        // through 制度库 and the links in answers; maintainers check them here.
+        { id: 'brightrule_external_rules_nav', type: 'object', objectName: Policy.name, viewName: 'external_rules', label: '外部法规', icon: 'scale' },
         {
           id: 'brightrule_policy_suggestion_nav',
           type: 'object',

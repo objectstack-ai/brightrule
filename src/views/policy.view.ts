@@ -16,6 +16,13 @@ import { Policy } from '../objects/policy.object.js';
 // cannot lead: a lookup sorts by the stored id, and the list's sort picker
 // leaves lookup columns out; filter by 所属单位 to read one unit's policies.
 // 制度库 by 制度大类: reached from the view switcher.
+//
+// External rules (制度层级 national / provincial / city, docs/external-regulations.md)
+// are read by everyone: 制度库 lists every published record the reader can see,
+// rules included (制度层级 tells them apart), and 外部法规 lists the rules alone
+// for the maintainers. The 大类 lists hold policies only: a rule has no 大类.
+const EXTERNAL_LEVELS = ['national_rule', 'provincial_rule', 'municipal_rule'];
+
 const publishedOf = (group: string, label: string) => ({
   label: `制度库 · ${label}`,
   type: 'grid' as const,
@@ -43,7 +50,7 @@ const publishedOf = (group: string, label: string) => ({
 const policyViews: UI.View = {
   object: Policy.name,
   list: {
-    label: '全部制度',
+    label: '制度台账',
     type: 'grid',
     columns: [
       { field: 'title' },
@@ -96,6 +103,24 @@ const policyViews: UI.View = {
     published_governance: publishedOf('governance', '治理类'),
     published_operations: publishedOf('operations', '经营管理类'),
     published_party: publishedOf('party', '党工纪类'),
+    external_rules: {
+      label: '外部法规',
+      type: 'grid',
+      columns: [
+        { field: 'title' },
+        { field: 'policy_level' },
+        { field: 'doc_no' },
+        { field: 'issuing_unit' },
+        { field: 'effective_date' },
+        { field: 'status' },
+        { field: 'summary' },
+      ],
+      filter: [{ field: 'policy_level', operator: 'in', value: EXTERNAL_LEVELS }],
+      sort: [
+        { field: 'policy_level', order: 'asc' },
+        { field: 'title', order: 'asc' },
+      ],
+    },
   },
 };
 

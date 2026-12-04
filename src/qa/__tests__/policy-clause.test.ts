@@ -54,4 +54,19 @@ describe('制度条款同步', () => {
     expect(writes.inserted).toHaveLength(0);
     expect(writes.deleted).toEqual(['c1']);
   });
+
+  it('labels an external rule by its level instead of a unit', async () => {
+    const { ctx, writes } = fakeCtx({ id: 'p1', title: '某某条例', status: 'published', owning_unit: null, policy_level: 'national_rule', body_md: BODY }, []);
+    await run(ctx);
+    expect((writes.inserted[0].content as string).startsWith('【国家规定｜某某条例】')).toBe(true);
+    expect(writes.inserted[0].owning_unit).toBeNull();
+  });
+
+  it('recuts when only the level changes', async () => {
+    const { ctx, writes } = fakeCtx({ id: 'p1', title: '某某条例', status: 'published', owning_unit: null, policy_level: 'provincial_rule', body_md: BODY }, []);
+    (ctx as any).event = 'afterUpdate';
+    (ctx as any).input = { policy_level: 'provincial_rule' };
+    await run(ctx);
+    expect((writes.inserted[0].content as string).startsWith('【省级规定｜某某条例】')).toBe(true);
+  });
 });

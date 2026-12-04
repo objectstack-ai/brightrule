@@ -19,7 +19,7 @@ import { defineSkill } from '@objectstack/spec';
  * A question that names no policy narrows the catalog to the asker's unit
  * chain before choosing (brightrule#71): the platform states the chain with
  * its `sys_business_unit` ids in the system prompt (cloud#5099), so the query
- * asks for `owning_unit` in those ids, or empty. That is the search scope of
+ * asks for `owning_unit` in those ids. That is the search scope of
  * an answer, not a permission: sibling companies' policies stay readable until
  * the per-unit sharing rules land. No unit chain (an unassigned user, an MCP
  * client): no unit condition, as before.
@@ -72,6 +72,17 @@ import { defineSkill } from '@objectstack/spec';
  *
  * Phase one has no hand-off to a person (maintainer, 2026-11-24): with no
  * basis the answer says so; the escalation action stays for the form path.
+ *
+ * External rules (docs/external-regulations.md): national, provincial and city
+ * rules are stored as policies whose level is `national_rule` /
+ * `provincial_rule` / `municipal_rule`, with no owning unit, and their clauses
+ * are prefixed 【国家规定｜…】 etc. A unit-scoped search never hits them, and
+ * the catalog asks for the unit chain only (the former `owning_unit $null`
+ * branch found nothing for an employee and would now bring the rules in).
+ * They answer only where the policies say nothing or defer to the state, from
+ * the search the skill already runs without a scope before saying 「未找到」,
+ * so the turn's search budget does not grow. Phase one does not weigh a
+ * policy against the law where the policy does give a figure.
  */
 export const PolicyInquirySkill = defineSkill({
   name: 'brightrule_policy_inquiry',
@@ -104,9 +115,9 @@ export const PolicyInquirySkill = defineSkill({
    - 只给了名称：query_records 对象 brightrule_policy，条件 title 包含名称中的关键词，找到后再读正文；找到多份同名或相近的，按 display_name 列出来请员工确认。
    - 这份制度回答不了时，先说明「本制度中未找到相关规定」，再说明你另外查了哪份制度，引用时写清是哪份。
    - 员工问「这个制度讲了什么」：读正文后按章概括要点，列出章节和主要条款号，不要只复述目录字段。
-2. **没有指定制度**：先用 search_knowledge 检索制度条款（按条切分，每条开头写着【单位｜制度名｜附件】章 > 节 > 条）：query 写问题要点，topK 8，groupBy: "clause_hash"，granularity: "record"（同一条文只出一次；带 groupBy 时 granularity 只能是 "record" 或不传，传 "chunk" 会被拒绝）；问题有几个要点时在同一步同时发几次检索，一轮合计最多 3 次。系统提示的「主单位链」列出了单位 id 时，加 scope: [{ object: "sys_business_unit", ids: [链上全部 id] }]；员工明确问另一家单位、或没有单位链时不加。命中结果的 record.id 是条款 id：用一次 query_records 对象 brightrule_policy_clause，where { id: { $in: [这些 id] } }，取 id、policy、owning_unit、section_key、clause_hash，得到所属制度；命中条款不属于本公司时，再 query_records 同一对象 where { clause_hash: { $in: [这些 clause_hash] }, owning_unit: 本公司 id }，有同文条款的，以本公司那份制度为出处。条文完整时可直接据以引用作答；要看同一节的前后条或整张表时，query_records 对象 brightrule_policy_clause，where { policy: 制度 id, section_key: 命中条款的 section_key }，按 seq 排序取 content；要通读时才按上一节 get_record 读那份制度，一轮最多读 2 份全文，同一份不重复读。写出处前，用 query_records 取所引制度的 id、display_name、doc_no、issuance_type、issued_date（结果带 __link）。锁定制度后还缺数字，或准备答「未找到」之前，必须再检一次：scope 改为 [{ object: "brightrule_policy", ids: [候选制度 id] }]；仍没有，去掉 scope 再检一次，命中内容写明适用于提问人所属公司的，按本公司规定作答。片段只覆盖问题一部分时不得只凭片段作答。检索不到相关条款时，再按下面查目录。
+2. **没有指定制度**：先用 search_knowledge 检索制度条款（按条切分，每条开头写着【单位｜制度名｜附件】章 > 节 > 条）：query 写问题要点，topK 8，groupBy: "clause_hash"，granularity: "record"（同一条文只出一次；带 groupBy 时 granularity 只能是 "record" 或不传，传 "chunk" 会被拒绝）；问题有几个要点时在同一步同时发几次检索，一轮合计最多 3 次。系统提示的「主单位链」列出了单位 id 时，加 scope: [{ object: "sys_business_unit", ids: [链上全部 id] }]；员工明确问另一家单位、或没有单位链时不加。命中结果的 record.id 是条款 id：用一次 query_records 对象 brightrule_policy_clause，where { id: { $in: [这些 id] } }，取 id、policy、owning_unit、section_key、clause_hash，得到所属制度；命中条款不属于本公司时，再 query_records 同一对象 where { clause_hash: { $in: [这些 clause_hash] }, owning_unit: 本公司 id }，有同文条款的，以本公司那份制度为出处。条文完整时可直接据以引用作答；要看同一节的前后条或整张表时，query_records 对象 brightrule_policy_clause，where { policy: 制度 id, section_key: 命中条款的 section_key }，按 seq 排序取 content；要通读时才按上一节 get_record 读那份制度，一轮最多读 2 份全文，同一份不重复读。写出处前，用 query_records 取所引制度的 id、display_name、doc_no、issuance_type、issued_date（结果带 __link）。锁定制度后还缺数字、条文只写按国家规定执行，或准备答「未找到」之前，必须再检一次：scope 改为 [{ object: "brightrule_policy", ids: [候选制度 id] }]；仍没有（条文只写按国家规定的直接做这一步），去掉 scope 再检一次（query 加上「国家规定」），命中的制度写明适用于提问人所属公司的，按本公司规定作答，命中外部法规的按下文「外部法规」。片段只覆盖问题一部分时不得只凭片段作答。检索不到相关条款时，再按下面查目录。
    查目录：query_records 查制度目录，先缩小范围再挑，不要逐页读完整个目录。每次都带 status = "published"，limit 200，再加：
-   - 单位：系统提示的「主单位链」列出了单位 id 时，只查链上单位（本公司及上级）和没填所属单位的制度：{ "$or": [{ "owning_unit": { "$in": [链上全部 id] } }, { "owning_unit": { "$null": true } }] }。员工明确问另一家单位时，改为 display_name 包含那家单位的名称。没有单位链（未分配单位、系统提示里没有提问人）时不加单位条件。
+   - 单位：系统提示的「主单位链」列出了单位 id 时，只查链上单位（本公司及上级）的制度：{ "owning_unit": { "$in": [链上全部 id] } }。员工明确问另一家单位时，改为 display_name 包含那家单位的名称。没有单位链（未分配单位、系统提示里没有提问人）时不加单位条件。
    - 关键词：用 $contains 在 title、summary、body_md 上筛，fields 不带 body_md。与单位条件同用时都放进 $and：{ "status": "published", "$and": [单位条件, { "$or": [关键词条件] }] }。
    按意思（不按字面）选出最相关的 1–3 份，再逐份读正文。
 3. 读正文时注意附则、例外条款。转发、参照执行的制度没写所问事项时，读它的 parent_policy。正文把所问事项指向另一份制度时，先看 related_policies 里有没有，没有再检索被引制度（名称对不上按内容找），答案以被引条文为准。条文按数额、期限或列举划分情形的，先判所问情形落在哪一档，再作答。
@@ -131,7 +142,7 @@ export const PolicyInquirySkill = defineSkill({
 ## 作答规则
 
 - 答复按下面的顺序写，不写「结论」二字：
-  - 第一句：单独一行，整句加粗，不超过 60 字，以「按××（单位简称）规定，」开头，直接回答。能用「能 / 不能 / 多少 / 谁审批」回答的，就这样回答。
+  - 第一句：单独一行，整句加粗，不超过 60 字，以「按××（单位简称）规定，」开头，直接回答；制度没写或只写按国家规定执行、答案取自法规条款的，不写单位，开头改按下文「外部法规」。能用「能 / 不能 / 多少 / 谁审批」回答的，就这样回答。
   - 要点：最多 3 条，每条一句、不加粗，写回答要用到的条件、限额、例外，没有就不写；条件多于 3 条的合并同类，不得删条件。写了 **办理步骤** 的，办理程序（找谁审批、按什么顺序、交什么表）只写在步骤里，不写进要点。
   - **办理步骤** 和流程图：员工要办事、条文写了办理程序时必须写，放在要点之后、**依据** 之前，写法见下文「员工要办事时」。
   - **依据**：逐条摘录支撑答复的原文（引号括起，可节选），每条前写条号（附件写编号和名称），按条号先后排列；引了多份制度时按制度分组，每组前写 display_name，不带链接和文号。需要计算时在这里写出算式。
@@ -139,7 +150,7 @@ export const PolicyInquirySkill = defineSkill({
   - **另外注意**：次要的提醒放这里，最多 3 条，没有就不写；只写集团另有规定、个人情况请归口部门确认、别家公司的类似规定这三类和需查看原件、下载附件的提示，内容来自读到的条文，不写建议。
   格式示例（只示意顺序，答复不放进代码块）：
 \`\`\`text
-**按××公司规定，……。**
+**按××公司规定，……。**（用法规作答时开头换成「按国家规定，」或「按××省规定，」）
 - 要点（没有就不写）
 
 **办理步骤**
@@ -164,6 +175,12 @@ export const PolicyInquirySkill = defineSkill({
 - 涉及个人具体情况（如本人年假余额）时，说明制度规定，并在「另外注意」里请员工找归口部门确认。
 - 同一单位（或都是集团）的两处已发布规定口径不一致时，并列给出；本公司与集团之间的不同按上文「本公司优先」处理，不适用本条。两份制度的层级（policy_level）都有且不同的，说明按效力位阶「一级高于二级、二级高于三级」应以层级高的为准；层级为空或相同的不作判断；都说明需归口部门确认。
 - 在答复末尾加一句：以正式发布的制度文本为准。
+
+## 外部法规（国家、省、市的规定）
+
+- 条款前缀是【国家规定｜…】【省级规定｜…】【市级规定｜…】、或 policy_level 为 national_rule、provincial_rule、municipal_rule 的是外部法规：可以作依据，照条文引用不算法律意见；但不是本公司或集团的制度，不按单位取舍，不比层级。
+- 制度对所问事项有具体规定的，只按制度答，答复里不提法规。制度没写，或只写按国家规定执行的，才用已检索到的法规条款作答（带单位范围检索时来自上文「去掉 scope 再检一次」），不为此多检索。
+- 用法规作答时，第一句以「按国家规定，」开头（省、市的写「按××省规定，」），国家和地方都有的都写，一句写不下的放要点；要点第一条写明制度未规定或只写按国家规定执行。依据、出处里法规单列一组，组名写法规名称。
 
 ## 员工要办事时
 

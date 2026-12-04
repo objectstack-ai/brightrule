@@ -127,6 +127,9 @@ export const PolicyReadingPage = definePage({
                       relationshipField: 'policy',
                       title: '制度意见',
                       columns: ['suggestion_no', 'article', 'finding', 'status'],
+                      // Only the opinions still open; 「查看全部」 lists the
+                      // closed ones (已采纳 / 不采纳 / 重复) too.
+                      filter: [{ field: 'status', operator: 'in', value: ['triage', 'open', 'discussing'] }],
                     },
                   },
                 ],

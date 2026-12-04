@@ -101,7 +101,11 @@ export default defineStack({
   permissions: exportsOf(permissions),
   // The authorization capabilities this app defines (ADR-0066 D1); the
   // permission sets above grant them, actions require them.
-  capabilities: [capabilities.PolicyDiagnoseCapability, capabilities.PolicyMaintainCapability],
+  capabilities: [
+    capabilities.PolicyDiagnoseCapability,
+    capabilities.PolicyMaintainCapability,
+    capabilities.SuggestionHandleCapability,
+  ],
   datasets: exportsOf(datasets),
   aiContexts: exportsOf(aiContexts),
   pages: exportsOf(pages),

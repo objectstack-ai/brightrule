@@ -12,10 +12,10 @@ const instructions = (PolicyInquirySkill as { instructions?: string }).instructi
 // asker's unit chain (the platform states it, cloud#5099) before choosing,
 // instead of paging through every policy.
 describe('the policy-inquiry skill, on reading the catalog', () => {
-  it("narrows by the asker's unit chain, with policies that have no owning unit kept", () => {
+  it("narrows by the asker's unit chain only, so external rules (no owning unit) stay out of the catalog", () => {
     expect(instructions).toContain('主单位链');
     expect(instructions).toContain('"owning_unit": { "$in": [链上全部 id] }');
-    expect(instructions).toContain('"owning_unit": { "$null": true }');
+    expect(instructions).not.toContain('"owning_unit": { "$null": true }');
     // Without a unit chain nothing is narrowed by unit.
     expect(instructions).toContain('没有单位链（未分配单位、系统提示里没有提问人）时不加单位条件');
   });
@@ -57,9 +57,9 @@ describe('the policy-inquiry skill, on citing a policy', () => {
 // in-memory database, the sample seed) as an employee: the shape compiles, and
 // a 示例甲公司 employee's catalog holds the group's and 甲's policies, never
 // 示例乙公司's. Policies are private and shared by owning unit (brightrule#74),
-// so the employee is placed in 甲 and the unit rules are reconciled; a policy
-// with no owning unit is shared with nobody, so the skill's `$null` branch
-// finds nothing for an employee (it still does for 制度管理员).
+// so the employee is placed in 甲 and the unit rules are reconciled. The
+// filter asks for the unit chain only; a record with no owning unit (an
+// external rule, docs/external-regulations.md) is never in the catalog.
 describe("the skill's unit-chain filter on the engine", () => {
   let stack: VerifyStack;
   let employee: string;
@@ -94,7 +94,7 @@ describe("the skill's unit-chain filter on the engine", () => {
     const where = {
       status: 'published',
       $and: [
-        { $or: [{ owning_unit: { $in: chainOfA } }, { owning_unit: { $null: true } }] },
+        { owning_unit: { $in: chainOfA } },
         { $or: [{ title: { $contains: keyword } }, { summary: { $contains: keyword } }] },
       ],
     };
@@ -102,7 +102,7 @@ describe("the skill's unit-chain filter on the engine", () => {
     return rows.map((r) => String(r.title)).sort();
   };
 
-  it("finds the group's policy and the asker's company's own; one with no owning unit is shared with nobody", async () => {
+  it("finds the group's policy and the asker's company's own, never one with no owning unit", async () => {
     expect(await catalog('合同')).toEqual(['关于转发《合同管理办法》的通知', '合同管理办法'].sort());
   });
 

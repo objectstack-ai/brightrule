@@ -185,8 +185,7 @@ OS_URL=https://<环境> OS_EMAIL=<管理员> OS_PASSWORD=<密码> node scripts/s
 | 制度阅读页（`POST /data/brightrule_policy/<id>/page`） | 看不到的制度答 404 `RECORD_NOT_FOUND`，与「不存在」相同 |
 | MCP `get_record` | 看不到的制度答 `RECORD_NOT_FOUND` |
 | MCP `query_records` | 只返回看得到的单位的制度 |
-| 制度意见的「相关制度」 | 员工改不了这个字段（分诊字段）。制度管理员把员工的意见关联到员工看不到的制度后，员工读这条意见，`expand` 不展开，只有一个 id，按 id 读制度答 404 |
-| 员工对看不到的制度提意见 | 400：「所属制度」查不到这份制度 |
+| 制度意见 | 员工没有权限（2026-12-06 起），读写都答 403 |
 | 资料包 `brightrule_policy_reading`（MCP `get_record_context`） | **没能测到隔离**：本地测试引擎里这个工具对所有人（包括制度管理员、包括看得到的制度）都答 403「reads an object you cannot read」，改回 `public_read` 也一样，与本卡无关，另查。它按提问人身份读制度，预期与 `get_record` 一致 |
 | 与 #70「只看已发布」行级规则的叠加 | 未测（#70 未实现）。预期：共享规则决定哪些单位，行级规则在其中再筛出已发布的 |
 

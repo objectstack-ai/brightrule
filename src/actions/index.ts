@@ -3,5 +3,5 @@
 // export of this file to the stack, so a action exported here is part of it,
 // and a action file this index does not export is never loaded.
 export {};
-export { DiagnosePolicyAction } from './diagnose-policy.action.js';
-export { AcceptSuggestionAction, IgnoreSuggestionAction } from './handle-suggestion.action.js';
+export { DiagnosePoliciesAction, DiagnosePolicyAction } from './diagnose-policy.action.js';
+export { AcceptSuggestionAction, DuplicateSuggestionAction, IgnoreSuggestionAction } from './handle-suggestion.action.js';

@@ -63,42 +63,59 @@ export const Policy = ObjectSchema.create({
   nameField: 'display_name',
   description: '每份制度一行：制度信息、正文和原件都在这里，附件在「制度附件」里',
 
-  // 制度页按「读制度」排（2026-11-27）：先是一组要紧的目录信息，紧接着正文；
-  // 发文与归口、关联制度、原件与导入默认折叠，维护时展开即可编辑。
-  // 导入工具维护的字段（条号索引、字数、token、哈希）hidden，不进表单。
+  // The create form asks for what a new policy needs (制度名称, 所属单位, 制度分类,
+  // 制度层级, 文号, 生效日期, 正文, 原件); everything else is filled in later on the
+  // edit form (`showOnCreate: false`), and 试行 / 制度大类 fill themselves. The
+  // edit form follows the groups below; what the import tool alone keeps (条号
+  // 索引, 字数, token, 哈希) is `hidden`.
+  //
+  // A field's `description` is the help line under it on the form, so it is
+  // written for the person filling it in; notes for developers are comments.
   fieldGroups: [
-    { key: 'basic', label: '制度信息' },
-    { key: 'content', label: '正文' },
-    { key: 'more', label: '发文与归口', collapse: 'collapsed' },
-    { key: 'related', label: '关联制度', collapse: 'collapsed' },
-    { key: 'import', label: '原件与导入', collapse: 'collapsed' },
+    {
+      key: 'basic',
+      label: '制度信息',
+      fields: ['title', 'owning_unit', 'category', 'policy_level', 'doc_no', 'effective_date', 'policy_no', 'status', 'category_group', 'is_trial'],
+    },
+    { key: 'content', label: '正文', fields: ['body_md', 'original_file'] },
+    {
+      key: 'more',
+      label: '发文与归口',
+      collapse: 'collapsed',
+      fields: [
+        'issuance_type', 'issuing_unit', 'issued_date', 'department', 'co_departments', 'next_review_date',
+        'review_body', 'decision_body', 'display_name', 'addressees', 'summary',
+      ],
+    },
+    { key: 'related', label: '关联制度', collapse: 'collapsed', fields: ['parent_policy', 'related_policies', 'related_documents'] },
+    { key: 'images', label: '图片核对', collapse: 'collapsed', fields: ['has_images', 'images_need_review'] },
   ],
 
   fields: {
-    title: Field.text({ label: '制度名称', required: true, searchable: true, maxLength: 200, group: 'more' }),
+    title: Field.text({ label: '制度名称', required: true, searchable: true, maxLength: 200 }),
     // 「所属单位：制度名称」 (the unit first: many titles already end in a bracket, 「（试行）」), computed and stored on every write. It reads the
     // unit's name through `owning_unit` at that write, so renaming a unit needs
     // `os migrate stored-expressions --object brightrule_policy --field display_name --changed --apply`.
     display_name: Field.text({
+      showOnCreate: false,
       label: '显示名称',
       maxLength: 320,
       searchable: true,
-      group: 'more',
-      expression: F`record.owning_unit.?name.orValue('') == '' ? record.title : record.owning_unit.?name.orValue('') + '：' + record.title`,
-      description: '所属单位：制度名称，自动生成；答复里的制度链接、关联选择框都显示它',
+      expression: F`record.?owning_unit.?name.orValue('') == '' ? record.title : record.?owning_unit.?name.orValue('') + '：' + record.title`,
+      description: '自动生成',
     }),
-    policy_no: Field.text({ label: '制度编号', maxLength: 50, group: 'more' }),
+    policy_no: Field.text({ showOnCreate: false, label: '制度编号', maxLength: 50 }),
     doc_no: Field.text({
       label: '文号',
       searchable: true,
       maxLength: 100,
-      group: 'basic',
-      description: '发文字号，如「XX字〔2026〕1号」；引用出处时写在制度名之后',
+      description: '如「XX字〔2026〕1号」',
     }),
     issuance_type: Field.select({
+      defaultValue: 'issue',
+      showOnCreate: false,
       label: '文件性质',
-      group: 'more',
-      description: '本单位自己印发的，还是转发、参照执行上级单位的制度；转发、参照执行的，在「上级制度」里指向被转发的制度',
+      description: '转发、参照执行的，请在「上级制度」里选原制度',
       options: [
         { label: '印发', value: 'issue', default: true },
         { label: '转发', value: 'forward' },
@@ -107,7 +124,6 @@ export const Policy = ObjectSchema.create({
     }),
     category: Field.select({
       label: '制度分类',
-      group: 'basic',
       // The twelve 小类 of the group's policy system (规章制度体系管理规范, 第四条),
       // labelled as it words them. The values of the first five predate this
       // list and stay as they were (seed data and stored records use them); only
@@ -132,9 +148,9 @@ export const Policy = ObjectSchema.create({
     // (src/qa/policy-category-group.hook.ts); not `readonly`, so a maintainer
     // can correct it, as with `is_trial`.
     category_group: Field.select({
+      showOnCreate: false,
       label: '制度大类',
-      group: 'basic',
-      description: '治理类、经营管理类、党工纪类三类之一；新建、改制度分类时自动带出（公司治理类→治理类，党工纪类→党工纪类，其余→经营管理类），可手改',
+      description: '按制度分类自动带出',
       options: [
         { label: '治理类', value: 'governance' },
         { label: '经营管理类', value: 'operations' },
@@ -155,8 +171,7 @@ export const Policy = ObjectSchema.create({
     // these three levels out; a missing level is a policy, not a rule.
     policy_level: Field.select({
       label: '制度层级',
-      group: 'basic',
-      description: '一级效力高于二级，二级高于三级；制度信息表里的原写法（如「三级管理制度」）留在正文的制度信息表里。国家、省级、市级规定是外部法规，不是本集团的制度，不填所属单位和分类',
+      description: '一级效力最高；国家、省级、市级规定指外部法规',
       options: [
         { label: '一级（公司基本管理制度）', value: 'level_1' },
         { label: '二级（部门基本制度）', value: 'level_2' },
@@ -172,33 +187,33 @@ export const Policy = ObjectSchema.create({
     // cannot be deleted. No unit name is written in this metadata.
     owning_unit: Field.lookup('sys_business_unit', {
       label: '所属单位',
-      group: 'basic',
       deleteBehavior: 'restrict',
-      description: '本制度属于哪家单位（集团机关或某下属公司），取自制度文件所在的目录；按单位隔离可见性以它为准',
+      description: '该单位及下级单位的员工可以看到；外部法规不填',
     }),
     issuing_unit: Field.text({
+      showOnCreate: false,
       label: '发文单位',
       maxLength: 100,
-      group: 'more',
-      description: '制度信息表、发文通知上的写法，原文照录；按单位隔离看「所属单位」',
+      description: '按发文通知上的写法填写',
     }),
-    department: Field.text({ label: '归口部门', maxLength: 100, group: 'more' }),
-    co_departments: Field.text({ label: '协同部门', maxLength: 200, group: 'more' }),
-    review_body: Field.text({ label: '审议主体', maxLength: 100, group: 'more' }),
-    decision_body: Field.text({ label: '决议主体', maxLength: 100, group: 'more' }),
+    department: Field.text({ showOnCreate: false, label: '归口部门', maxLength: 100 }),
+    co_departments: Field.text({ showOnCreate: false, label: '协同部门', maxLength: 200 }),
+    review_body: Field.text({ showOnCreate: false, label: '审议主体', maxLength: 100 }),
+    decision_body: Field.text({ showOnCreate: false, label: '决议主体', maxLength: 100 }),
     addressees: Field.textarea({
+      showOnCreate: false,
       label: '主送',
-      group: 'more',
-      description: '发文通知的主送单位，原文照录，如「集团机关各部室、各下属企业」',
+      description: '如「集团机关各部室、各下属企业」',
     }),
     summary: Field.textarea({
+      showOnCreate: false,
       label: '目录摘要',
-      group: 'more',
       description: '一两句话说明本制度管什么',
     }),
     status: Field.select({
+      defaultValue: 'draft',
+      showOnCreate: false,
       label: '状态',
-      group: 'basic',
       options: [
         { label: '草稿', value: 'draft', color: '#6B7280', default: true },
         { label: '已发布', value: 'published', color: '#10B981' },
@@ -210,34 +225,34 @@ export const Policy = ObjectSchema.create({
     // (src/qa/policy-trial.hook.ts); not `readonly`, which would strip the
     // hook's write and a maintainer's correction alike.
     is_trial: Field.boolean({
+      showOnCreate: false,
       label: '试行',
       defaultValue: false,
-      group: 'basic',
-      description: '标题含「试行」或「暂行」即为是；新建、改标题时自动判断，不用手工勾选',
+      description: '按制度名称自动判断',
     }),
-    issued_date: Field.date({ label: '印发日期', group: 'more', description: '发文通知落款的日期，与生效日期不同' }),
-    effective_date: Field.date({ label: '生效日期', group: 'basic' }),
-    next_review_date: Field.date({ label: '下次复审日', group: 'more' }),
+    issued_date: Field.date({ showOnCreate: false, label: '印发日期', description: '发文通知落款的日期' }),
+    effective_date: Field.date({ label: '生效日期' }),
+    next_review_date: Field.date({ showOnCreate: false, label: '下次复审日' }),
 
     // 两份都由导入工具从制度信息表填写：原文照录（含库外的法规、文件名），
     // 以及其中名称与库内制度完全一致的那几份（brightrule#45，替代原来的制度关系对象）。
     related_documents: Field.textarea({
+      showOnCreate: false,
       label: '关联制度 / 文件',
-      group: 'related',
-      description: '制度信息表「关联制度 / 文件」一栏的原文，含库外的法规和文件',
+      description: '可以写系统里没有的法规和文件',
     }),
     parent_policy: Field.lookup('brightrule_policy', {
+      showOnCreate: false,
       label: '上级制度',
-      group: 'related',
-      description: '本制度转发、参照执行的集团制度，或层级上的上位制度；单选，不能选本制度自己',
+      description: '本制度转发、参照执行的制度，或它的上一级制度',
       // The reverse list on the parent's page: the policies under it.
       relatedListTitle: '下级制度',
     }),
     related_policies: Field.lookup('brightrule_policy', {
+      showOnCreate: false,
       label: '相关制度',
-      group: 'related',
       multiple: true,
-      description: '「关联制度 / 文件」里名称与库内制度完全一致的制度，由导入工具自动填写',
+      description: '系统里已有的制度',
       // No reverse list: the forward field already shows the relation, and a
       // list of 「policies naming this one」 only confused readers.
       relatedList: false,
@@ -245,36 +260,35 @@ export const Policy = ObjectSchema.create({
 
     body_md: Field.markdown({
       label: '正文',
-      group: 'content',
-      description: '脱敏后的正文全文（Markdown）：条文以 **第X条** 开头，章节用 ## 标题。AI 按它作答，附件的全文在制度附件里',
+      description: 'AI 按正文作答，请填写脱敏后的内容。章节标题以「## 」开头，条文写成「**第一条** 内容」',
     }),
+    // Set by the import: pictures, charts, formulas or embedded objects, which
+    // the Markdown only marks (「（图片）」).
     has_images: Field.boolean({
+      showOnCreate: false,
       label: '含图片',
       defaultValue: false,
-      group: 'import',
-      description: '正文里有图片、图表、SmartArt、公式或嵌入对象（Markdown 里只留「（图片）」等标记，AI 看不到）；导入时自动统计',
+      description: '图片里的内容 AI 读不到',
     }),
     images_need_review: Field.boolean({
+      showOnCreate: false,
       label: '图片待核对',
       defaultValue: false,
-      group: 'import',
-      description: '人工勾选：图片里的内容需要补录成文字或重新扫描',
+      description: '图片内容需要补录成文字时勾选',
     }),
 
-    original_file: Field.file({ label: '正文原件（docx / PDF）', group: 'import' }),
+    original_file: Field.file({ label: '正文原件（Word / PDF）' }),
     article_index: Field.json({
       hidden: true,
       label: '条号索引',
-      group: 'import',
       description: '每一条：{ article, chapter, redacted: [起, 止] }，偏移按正文的码点计；作答时直接读 body_md 即可',
     }),
-    text_chars: Field.number({ hidden: true, label: '字数', scale: 0, min: 0, group: 'import', description: '正文的字数（码点数）；0 表示还没有正文' }),
-    text_tokens: Field.number({ hidden: true, label: 'Token 估算', scale: 0, min: 0, group: 'import' }),
+    text_chars: Field.number({ hidden: true, label: '字数', scale: 0, min: 0, description: '正文的字数（码点数）；0 表示还没有正文' }),
+    text_tokens: Field.number({ hidden: true, label: 'Token 估算', scale: 0, min: 0 }),
     content_hash: Field.text({
       hidden: true,
       label: '内容哈希',
       maxLength: 64,
-      group: 'import',
       description: '正文原件文件字节的 SHA-256（十六进制）；不传文件时为脱敏 Markdown 的 SHA-256，导入去重用',
     }),
   },

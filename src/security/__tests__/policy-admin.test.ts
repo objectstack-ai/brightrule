@@ -66,52 +66,25 @@ describe('制度管理员 and 问询人 on the engine', () => {
     expect((await stack.rows('brightrule_policy_attachment', { policy: policy.id }, { as: employee })).length).toBe(1);
   });
 
-  it('lets an employee file a 制度意见 without the triage fields, and see only their own', async () => {
-    const forged = await stack.apiAs(employee, 'POST', `/data/${SUGGESTION}`, {
-      policy: policy.id,
-      finding: '员工自己定类别和状态。',
-      category: 'compliance',
-      status: 'accepted',
-    });
-    expect(forged.status).toBe(403);
+  it('keeps 制度意见 from an employee: no read, no write', async () => {
+    const payload = { policy: policy.id, article: '第十一条', finding: '没写打车费是否含机场往返。', suggestion: '写明是否包含。' };
+    expect((await stack.apiAs(employee, 'GET', `/data/${SUGGESTION}`)).status).toBe(403);
+    expect((await stack.apiAs(employee, 'POST', `/data/${SUGGESTION}`, payload)).status).toBe(403);
 
-    const res = await stack.apiAs(employee, 'POST', `/data/${SUGGESTION}`, {
-      policy: policy.id,
-      article: '第十一条',
-      finding: '没写打车费是否含机场往返。',
-      suggestion: '写明是否包含。',
-    });
+    const res = await stack.apiAs(officer, 'POST', `/data/${SUGGESTION}`, payload);
     expect(res.status).toBe(201);
-    const [stored] = (await stack.rows(SUGGESTION, { finding: '没写打车费是否含机场往返。' })) as Row[];
-    expect(stored).toMatchObject({ policy: policy.id, article: '第十一条', suggestion: '写明是否包含。', status: 'triage', source: 'employee' });
+    const id = String((await json(res)).id);
+    expect((await stack.apiAs(employee, 'GET', `/data/${SUGGESTION}/${id}`)).status).toBe(403);
+    expect((await stack.apiAs(employee, 'PATCH', `/data/${SUGGESTION}/${id}`, { finding: '改写' })).status).toBe(403);
+    const [stored] = (await stack.rows(SUGGESTION, { id })) as Row[];
+    expect(stored).toMatchObject({ ...payload, status: 'open', source: 'employee' });
     expect(stored.category ?? null).toBeNull();
-    expect(stored.category_group ?? null).toBeNull();
     expect(String(stored.suggestion_no)).toMatch(/^YJ-\d{5}$/);
 
-    // Private: the employee lists only this one, not the two seeded opinions.
-    const own = (await stack.rows(SUGGESTION, {}, { as: employee })) as Row[];
-    expect(own.map((r) => r.id)).toEqual([stored.id]);
-    const other = await stack.signUp('colleague@example.com');
-    expect((await stack.rows(SUGGESTION, {}, { as: other })) as Row[]).toEqual([]);
-
-    // The employee may reword it, but not triage it.
-    const patch = await stack.apiAs(employee, 'PATCH', `/data/${SUGGESTION}/${stored.id}`, { status: 'accepted' });
-    expect(patch.status).toBe(403);
-    await stack.hooks.run(SUGGESTION, 'update', { id: stored.id, finding: '补充：含高铁站。' }, { as: employee });
-    const [edited] = (await stack.rows(SUGGESTION, { id: stored.id })) as Row[];
-    expect(edited).toMatchObject({ status: 'triage', finding: '补充：含高铁站。' });
-
-    // The administrator sees it and triages it; 大类 follows 类别.
-    const all = (await stack.rows(SUGGESTION, {}, { as: officer })) as Row[];
-    expect(all.map((r) => r.id)).toContain(stored.id);
-    await stack.hooks.run(
-      SUGGESTION,
-      'update',
-      { id: stored.id, category: 'not_found', category_group: 'defect', severity: 'low', status: 'open' },
-      { as: officer },
-    );
-    const [triaged] = (await stack.rows(SUGGESTION, { id: stored.id })) as Row[];
-    expect(triaged).toMatchObject({ category: 'not_found', category_group: 'unmatched', severity: 'low', status: 'open' });
+    // 大类 follows 类别, whatever the administrator sends.
+    await stack.hooks.run(SUGGESTION, 'update', { id, category: 'not_found', category_group: 'defect', severity: 'low' }, { as: officer });
+    const [classified] = (await stack.rows(SUGGESTION, { id })) as Row[];
+    expect(classified).toMatchObject({ category: 'not_found', category_group: 'unmatched', severity: 'low', status: 'open' });
   });
 
   it('keeps a 制度意见 when its policy is deleted', async () => {
@@ -134,6 +107,12 @@ describe('制度管理员 and 问询人 on the engine', () => {
     ).rejects.toMatchObject({ code: 'PERMISSION_DENIED', status: 403 });
     const out = (await stack.actions.run('brightrule_policy', DIAGNOSE, { as: officer, recordId: String(policy.id) })) as Row;
     expect(out).toMatchObject({ ok: true, message: DIAGNOSE_PENDING_MESSAGE });
+
+    // Over ticked rows: the same gate, and never counted as a success.
+    const selected = (as: string) =>
+      stack.actions.run('brightrule_policy', `${DIAGNOSE}_selected`, { as, recordId: String(policy.id) });
+    await expect(selected(employee)).rejects.toMatchObject({ code: 'PERMISSION_DENIED', status: 403 });
+    await expect(selected(officer)).rejects.toThrow(DIAGNOSE_PENDING_MESSAGE);
   });
 
   it('writes nothing when the administrator runs the diagnosis', async () => {
@@ -175,6 +154,51 @@ describe('制度管理员 and 问询人 on the engine', () => {
     const [ignored] = (await stack.rows(SUGGESTION, { id: b.id })) as Row[];
     expect(accepted).toMatchObject({ status: 'accepted', assignee: offId, resolution: '下次修订时补上。' });
     expect(ignored).toMatchObject({ status: 'rejected', assignee: offId, resolution: '误报：第五条已有规定。' });
+  });
+
+  it('closes an opinion as 重复 of another one, never of itself', async () => {
+    const offId = (await stack.contextFor(officer)).userId;
+    const make = async (finding: string) =>
+      (await stack.hooks.run(SUGGESTION, 'insert', { policy: policy.id, finding }, { as: officer })) as Row;
+    const kept = await make('时限跨度过大。');
+    const again = await make('同一个问题，又提了一次。');
+    const run = (as: string, duplicate_of: unknown) =>
+      stack.actions.run(SUGGESTION, 'brightrule_suggestion_duplicate', {
+        as,
+        recordId: String(again.id),
+        params: { duplicate_of },
+      });
+
+    await expect(run(employee, kept.id)).rejects.toMatchObject({ status: 403 });
+    await expect(run(officer, again.id)).rejects.toThrow('不能选本条意见自己');
+    // 重复 without saying of which opinion is refused on a plain save too.
+    const bare = await stack.apiAs(officer, 'PATCH', `/data/${SUGGESTION}/${again.id}`, { status: 'duplicate' });
+    expect(bare.status).toBe(400);
+
+    await run(officer, kept.id);
+    const [stored] = (await stack.rows(SUGGESTION, { id: again.id })) as Row[];
+    expect(stored).toMatchObject({ status: 'duplicate', duplicate_of: kept.id, assignee: offId });
+  });
+
+  it('fills in what the create form of a policy leaves out', async () => {
+    const res = await stack.apiAs(officer, 'POST', '/data/brightrule_policy', { title: '门禁管理办法（试行）', category: 'admin' });
+    expect(res.status).toBe(201);
+    const [stored] = (await stack.rows('brightrule_policy', { id: (await json(res)).id })) as Row[];
+    expect(stored).toMatchObject({ status: 'draft', issuance_type: 'issue', category_group: 'operations', display_name: '门禁管理办法（试行）' });
+    expect(Boolean(stored.is_trial)).toBe(true);
+  });
+
+  it('keeps what the diagnosis import writes as an administrator', async () => {
+    const written = { source: 'ai_diagnosis', batch_id: 'ZD-TEST', diagnosed_at: '2026-12-06T00:00:00.000Z', run_info: { model: 'x' }, triage: { by: 'ai' } };
+    const res = await stack.apiAs(officer, 'POST', `/data/${SUGGESTION}`, {
+      policy: policy.id,
+      finding: '导入的意见。',
+      category: 'outdated',
+      ...written,
+    });
+    expect(res.status).toBe(201);
+    const [stored] = (await stack.rows(SUGGESTION, { id: (await json(res)).id })) as Row[];
+    expect(stored).toMatchObject({ ...written, category_group: 'defect', status: 'open' });
   });
 
   it('lets the administrator list, create and edit opinions', async () => {

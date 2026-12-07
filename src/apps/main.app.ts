@@ -16,8 +16,8 @@ import { POLICY_MAINTAIN_CAPABILITY } from '../security/capabilities.js';
 // it a list view — `objectstack generate view OBJECT` writes one.
 // Navigation follows the two audiences (docs/review-2026-11-24.md, M1/M2):
 // employees see 问制度 and the library; policy administrators get 「制度维护」,
-// which also holds 制度意见 (employees file theirs from the policy page's
-// 制度意见 tab, 2026-11-27).
+// which also holds 制度意见 (theirs alone: employees do not file opinions for
+// now, 2026-12-06).
 // 制度附件 is the policy's master-detail child: it is read on the policy's
 // record page, not from a menu of its own. Employees ask in the AI chat; the
 // inquiry and clause objects are gone (brightrule#19), as are the version and

@@ -32,8 +32,6 @@ export const PolicyAttachment = ObjectSchema.create({
   fieldGroups: [
     { key: 'basic', label: '附件信息' },
     { key: 'content', label: '附件正文' },
-    // 原件单独一组、默认折叠；导入工具维护的字段 hidden，不进表单
-    { key: 'import', label: '原件', collapse: 'collapsed' },
   ],
 
   fields: {
@@ -42,7 +40,7 @@ export const PolicyAttachment = ObjectSchema.create({
       required: true,
       maxLength: 200,
       group: 'basic',
-      description: '原文里附件自己的名称，不带制度名',
+      description: '附件自己的名称，不带制度名',
     }),
     policy: Field.masterDetail('brightrule_policy', {
       label: '所属制度',
@@ -54,37 +52,38 @@ export const PolicyAttachment = ObjectSchema.create({
       label: '编号',
       maxLength: 20,
       group: 'basic',
-      description: '原文里的编号，如「附件1」「附表2」',
+      description: '如「附件1」「附表2」',
     }),
     sort_no: Field.number({ label: '序号', scale: 0, min: 1, group: 'basic' }),
 
     body_md: Field.markdown({
       label: '附件正文',
       group: 'content',
-      description: '附件的全文（Markdown，已脱敏）；只有图片、没有文字的附件为空',
+      description: 'AI 会和制度正文一起读，请填写脱敏后的内容；只有图片的附件不填',
     }),
     has_images: Field.boolean({
+      showOnCreate: false,
       label: '含图片',
       defaultValue: false,
       group: 'content',
-      description: '附件里有图片、图表、SmartArt、公式或嵌入对象（AI 看不到）；导入时自动统计',
+      description: '图片里的内容 AI 读不到',
     }),
     images_need_review: Field.boolean({
+      showOnCreate: false,
       label: '图片待核对',
       defaultValue: false,
       group: 'content',
-      description: '人工勾选：图片里的内容需要补录成文字或重新扫描',
+      description: '图片内容需要补录成文字时勾选',
     }),
 
-    original_file: Field.file({ label: '原件（docx / PDF）', group: 'import' }),
-    has_text: Field.boolean({ hidden: true, label: '有文本', defaultValue: false, group: 'import' }),
-    text_chars: Field.number({ hidden: true, label: '字数', scale: 0, min: 0, group: 'import' }),
-    text_tokens: Field.number({ hidden: true, label: 'Token 估算', scale: 0, min: 0, group: 'import' }),
+    original_file: Field.file({ label: '原件（Word / PDF）', group: 'content' }),
+    has_text: Field.boolean({ hidden: true, label: '有文本', defaultValue: false }),
+    text_chars: Field.number({ hidden: true, label: '字数', scale: 0, min: 0 }),
+    text_tokens: Field.number({ hidden: true, label: 'Token 估算', scale: 0, min: 0 }),
     content_hash: Field.text({
       hidden: true,
       label: '内容哈希',
       maxLength: 64,
-      group: 'import',
       description: '原件文件字节的 SHA-256（十六进制）；不传文件时为脱敏 Markdown 的 SHA-256，导入去重用',
     }),
   },

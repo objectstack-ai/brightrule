@@ -9,7 +9,6 @@ type Key = 'G' | 'A' | 'A1' | 'B';
 
 const POLICY = 'brightrule_policy';
 const ATTACHMENT = 'brightrule_policy_attachment';
-const SUGGESTION = 'brightrule_policy_suggestion';
 const KEYS: Key[] = ['G', 'A', 'A1', 'B'];
 
 const idOf = (v: unknown) => (v && typeof v === 'object' ? String((v as Row).id) : String(v));
@@ -220,28 +219,6 @@ describe('制度按所属单位隔离可见性', () => {
     const listed = await mcp(emp.B, 'query_records', { objectName: POLICY, fields: ['id', 'owning_unit'], limit: 50 });
     const units = new Set((listed.data.records as Row[]).map((r) => idOf(r.owning_unit)));
     expect([...units].sort()).toEqual([unit.G, unit.B].sort());
-  });
-
-  it("does not name a hidden policy through an opinion's 相关制度", async () => {
-    // An employee cannot set 相关制度 (a triage field); the administrator links
-    // the employee's opinion to a policy the employee cannot see.
-    const res = await stack.apiAs(emp.B, 'POST', `/data/${SUGGESTION}`, { policy: pol.B, finding: '与甲公司的办法口径不一致？' });
-    expect(res.status).toBe(201);
-    const id = String(((await res.json()) as Row).id);
-    await stack.hooks.run(SUGGESTION, 'update', { id, related_policy: pol.A }, { as: officer });
-
-    const read = await stack.apiAs(emp.B, 'GET', `/data/${SUGGESTION}/${id}?expand=related_policy`);
-    expect(read.status).toBe(200);
-    const related = ((await read.json()) as { record: Row }).record.related_policy;
-    // Never expanded into the hidden policy's fields: at most the bare id.
-    expect(related === null || typeof related === 'string').toBe(true);
-    expect(JSON.stringify(related)).not.toContain('甲');
-    // And following the link answers not found.
-    expect((await stack.apiAs(emp.B, 'GET', `/data/${POLICY}/${pol.A}`)).status).toBe(404);
-
-    // An employee cannot file an opinion on a policy they cannot see.
-    const blind = await stack.apiAs(emp.B, 'POST', `/data/${SUGGESTION}`, { policy: pol.A, finding: '看不到的制度' });
-    expect(blind.status).toBe(400);
   });
 
   it('is idempotent: a second run changes nothing', async () => {

@@ -1,3 +1,4 @@
+import { P } from '@objectstack/spec';
 import { definePage } from '@objectstack/spec/ui';
 
 /**
@@ -25,7 +26,9 @@ export const PolicyReadingPage = definePage({
       name: 'main',
       width: 'full',
       components: [
-        { type: 'page:header' },
+        // Draws the policy's own buttons (「AI 诊断」): an authored header leaves
+        // them out unless told to.
+        { type: 'page:header', properties: { placedActions: true } },
         {
           type: 'record:highlights',
           properties: {
@@ -92,7 +95,7 @@ export const PolicyReadingPage = definePage({
                         },
                         {
                           name: 'import',
-                          label: '原件与导入',
+                          label: '原件与图片',
                           columns: 2,
                           fields: ['original_file', 'has_images', 'images_need_review'],
                         },
@@ -119,6 +122,8 @@ export const PolicyReadingPage = definePage({
               {
                 value: 'suggestions',
                 label: '制度意见',
+                // The policy office's: employees have no access to 制度意见.
+                visibleWhen: P`current_user.hasCapability("brightrule.suggestion_handle")`,
                 children: [
                   {
                     type: 'record:related_list',
@@ -129,7 +134,7 @@ export const PolicyReadingPage = definePage({
                       columns: ['suggestion_no', 'article', 'finding', 'status'],
                       // Only the opinions still open; 「查看全部」 lists the
                       // closed ones (已采纳 / 不采纳 / 重复) too.
-                      filter: [{ field: 'status', operator: 'in', value: ['triage', 'open', 'discussing'] }],
+                      filter: [{ field: 'status', operator: 'in', value: ['open', 'discussing'] }],
                     },
                   },
                 ],

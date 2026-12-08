@@ -69,7 +69,7 @@ if (policy && policy.status === 'published') {
   }
   const RULE = { national_rule: '国家规定', provincial_rule: '省级规定', municipal_rule: '市级规定' };
   if (RULE[policy.policy_level]) unitName = RULE[policy.policy_level];
-  const ART = /^\\s*\\*{0,2}\\s*(第[一二三四五六七八九十百零〇两\\d]+条)\\s*\\*{0,2}/;
+  const ART = /^\\s*\\*{0,2}\\s*(第[一二三四五六七八九十百千零〇两\\d]+条)\\s*\\*{0,2}/;
   const NUM = /^\\s*(\\d+(?:\\.\\d+){1,4}|[一二三四五六七八九十]+、|（[一二三四五六七八九十]+）|\\d+[、.．]|\\d+）|[①②③④⑤⑥⑦⑧⑨⑩])\\s*\\S/;
   const HEAD = /^(#{1,6})\\s+(.*)$/;
   const EMBED = /^\\s*\\|\\s*(?:\\|\\s*)*#?\\s*(附[件表]\\s*\\d+)\\s*(?:<br>|[:：\\s])\\s*([^|<]{0,60})/;

@@ -30,6 +30,13 @@ describe('制度条款同步', () => {
     expect(second).toContain('注：甲类指某类情形。');
   });
 
+  it('cuts articles numbered in the thousands (a code such as 民法典)', async () => {
+    const body = ['# 某法典', '## 第二章 结婚', '**第一千零四十六条** 甲。', '**第一千一百一十八条** 乙。'].join('\n');
+    const { ctx, writes } = fakeCtx({ id: 'p1', title: '某法典', status: 'published', owning_unit: null, policy_level: 'national_rule', body_md: body }, []);
+    await run(ctx);
+    expect(writes.inserted.map((r) => r.title)).toEqual(['第一千零四十六条', '第一千一百一十八条']);
+  });
+
   it('splits an attachment at a table whose first cell names another attachment', async () => {
     const att = { policy: 'p1', label: '附件1', title: '甲表', sort_no: 1, body_md: ['# 附件1：甲表', '| 项目 | 内容 |', '|---|---|', '| 名称 | 某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某 |', '', '| # 附件2<br>乙表 |  |', '|---|---|', '| 申报单位 | 某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某某 |'].join('\n') };
     const { ctx, writes } = fakeCtx({ id: 'p1', title: '某制度', status: 'published', owning_unit: 'u1', body_md: BODY }, [att]);

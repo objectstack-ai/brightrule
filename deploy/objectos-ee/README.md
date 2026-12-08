@@ -38,3 +38,5 @@ pnpm build        # 产出 dist/objectstack.json
 ## 条款同步
 
 制度发布或修改正文后，系统会自动把制度切成条款，写入「制度条款知识库」。大制度在保存时切不完的部分，由定时任务 `brightrule_policy_clause_sync` 继续处理，所以环境需要开启定时任务（私有部署设置 `OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true`）。
+
+某份制度的长条款检索不到时，可以用接口给它单独设「检索分段」，把长条款切小，见 [`docs/policy-clause-split.md`](../../docs/policy-clause-split.md)。

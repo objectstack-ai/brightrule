@@ -4,7 +4,7 @@ import { defineHook } from '@objectstack/spec/data';
  * 制度条款同步 — keeps `brightrule_policy_clause` (the retrieval units the
  * knowledge source indexes) in step with a policy's body and attachments.
  *
- * A policy's clauses are recut whenever its body, title, unit or status
+ * A policy's clauses are recut whenever its body, title, unit, status or 检索分段
  * changes, and whenever one of its attachments is added, changed or removed.
  * Only a published policy has clauses; any other status clears them.
  *
@@ -24,6 +24,15 @@ import { defineHook } from '@objectstack/spec/data';
  *   labelled 【国家规定｜…】【省级规定｜…】【市级规定｜…】 instead
  *   (docs/external-regulations.md), and a change of level recuts it.
  *
+ * 检索分段 (`brightrule_policy.clause_max_chars`, docs/policy-clause-split.md)
+ * cuts one policy finer: after the cut above, a clause longer than that many
+ * characters is cut again between paragraphs, never inside one. A clause that
+ * holds a table stays as it is, so no scale of rates is broken up. The pieces
+ * keep the clause's prefix, kind and `clause_hash` (the hash of the clause
+ * before this second cut), so a search grouped by `clause_hash` still returns
+ * the clause once, and the same clause of another unit, not cut finer, still
+ * matches it. Empty, or MAX: no second cut.
+ *
  * Writes go in place by sequence (update, then insert the new tail, then
  * delete the leftover tail), so an edit does not send every clause to the
  * recycle bin. The source is one string shared by both hooks; the test runs it
@@ -42,7 +51,7 @@ if (isAtt) {
   }
 } else {
   const inp = ctx.input || {};
-  if (ctx.event === 'afterUpdate' && !['body_md', 'title', 'owning_unit', 'status', 'policy_level'].some((k) => k in inp)) return;
+  if (ctx.event === 'afterUpdate' && !['body_md', 'title', 'owning_unit', 'status', 'policy_level', 'clause_max_chars'].some((k) => k in inp)) return;
   policyId = (ctx.result && ctx.result.id) || (ctx.previous && ctx.previous.id) || inp.id;
 }
 if (!policyId) return;
@@ -144,6 +153,19 @@ if (policy && policy.status === 'published') {
     else if (carry) merged.push([[], 'section', carry]);
     return merged;
   };
+  const fine = Number(policy.clause_max_chars) || 0;
+  const finer = (text) => {
+    if (!fine || fine >= MAX || text.length <= fine) return [text];
+    const paras = text.split('\\n');
+    if (paras.some((l) => l.trimStart().startsWith('|'))) return [text];
+    const out = []; let cur = '';
+    for (const p of paras) {
+      if (cur.trim() && p.trim() && cur.length + 1 + p.length > fine) { out.push(cur.trim()); cur = p; }
+      else cur = cur ? cur + '\\n' + p : p;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  };
   const docs = [['body', null, null, policy.body_md]];
   const atts = await ctx.api.object('brightrule_policy_attachment').find({
     where: { policy: policyId }, fields: ['label', 'title', 'body_md', 'sort_no'], orderBy: [{ field: 'sort_no', order: 'asc' }], limit: 500,
@@ -166,16 +188,16 @@ if (policy && policy.status === 'published') {
     if (!md || !md.trim()) continue;
     const src = origin === 'attachment' ? (alabel || '') + '《' + (atitle || '') + '》' : '';
     for (let [path, kind, text] of splitDoc(md)) {
-      seq++;
       if (origin === 'attachment' && kind !== 'article' && text.replace(/[|\\-:\\s]/g, '').length < 60) kind = 'form';
       const prefix = '【' + [unitName, policy.title, src].filter(Boolean).join('｜') + '】' + path.join(' > ');
-      rows.push({
+      const clauseHash = hash(text.replace(/\\s+/g, ''));
+      for (const piece of finer(text)) rows.push({
         title: (path.length ? path[path.length - 1] : (alabel || '正文')).slice(0, 200),
         policy: policyId, owning_unit: unitId || null, origin, attachment_label: alabel || null,
-        path: path.join(' > ').slice(0, 500), kind, seq,
+        path: path.join(' > ').slice(0, 500), kind, seq: ++seq,
         section_key: (policyId + '|' + (alabel || '') + '|' + (kind === 'article' ? path.slice(0, -1) : path).join(' > ')).slice(0, 300),
-        clause_hash: hash(text.replace(/\\s+/g, '')),
-        content: prefix + '\\n' + text,
+        clause_hash: clauseHash,
+        content: prefix + '\\n' + piece,
       });
     }
   }
@@ -190,7 +212,7 @@ if (extra.length) await clauses.delete({ where: { id: { $in: extra } }, multi: t
 
 const BODY = { language: 'js' as const, source: CLAUSE_SYNC_SOURCE, capabilities: ['api.read' as const, 'api.write' as const], timeoutMs: 30000 };
 
-/** A policy's body, title, unit or status changed: recut its clauses. */
+/** A policy's body, title, unit, status, level or 检索分段 changed: recut its clauses. */
 export const PolicyClauseSyncHook = defineHook({
   name: 'brightrule_policy_clause_sync',
   object: 'brightrule_policy',

@@ -1,5 +1,6 @@
 import { ObjectSchema, Field } from '@objectstack/spec/data';
 import { F } from '@objectstack/spec';
+import { POLICY_MAINTAIN_CAPABILITY } from '../security/capabilities.js';
 
 /**
  * 制度主表 — one row per policy, and its text (brightrule#45).
@@ -290,6 +291,21 @@ export const Policy = ObjectSchema.create({
       label: '内容哈希',
       maxLength: 64,
       description: '正文原件文件字节的 SHA-256（十六进制）；不传文件时为脱敏 Markdown 的 SHA-256，导入去重用',
+    }),
+    // How long a clause may be before the clause sync cuts it again, for this
+    // policy alone (src/qa/policy-clause.hook.ts, docs/policy-clause-split.md).
+    // No default: empty keeps the standard cut. On no screen (`hidden`); a
+    // policy administrator sets it over the API, so it is not `readonly`, which
+    // would drop that write. `requiredPermissions` keeps everyone else from
+    // reading or writing it.
+    clause_max_chars: Field.number({
+      hidden: true,
+      label: '检索分段',
+      scale: 0,
+      min: 200,
+      max: 800,
+      requiredPermissions: [POLICY_MAINTAIN_CAPABILITY],
+      description: '条款超过多少字就按自然段再切，200 到 800；不填按 800。改后自动重切条款、更新向量',
     }),
   },
 });

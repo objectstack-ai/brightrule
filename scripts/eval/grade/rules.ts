@@ -300,7 +300,7 @@ export function gradeRecord(q: Question, rec: RunRecord, idx: CorpusIndex): Rule
   if (q.type !== 'calculation') {
     const conclusion = answer.split(/\*\*依据\*\*|依据[:：]|\*\*basis\*\*|basis:/i)[0];
     const quoteNums = quotes.flatMap((x) => extractNumbers(x).map((h) => h.n));
-    const numeric = q.key_values.map((kv) => numericValue(kv.value)).filter((n): n is number => n !== null);
+    const numeric = q.key_values.filter((kv) => !kv.derived).map((kv) => numericValue(kv.value)).filter((n): n is number => n !== null);
     const stated = numeric.filter((n) => extractNumbers(conclusion).some((h) => sameNumber(h.n, n)));
     if (stated.length > 0) conclusionQuoted = stated.every((n) => quoteNums.some((m) => sameNumber(m, n)));
   }

@@ -1,7 +1,7 @@
 /**
  * The hand-written Chinese core of the evaluation corpus: the app's ten dev
- * seed policies (read from src/data/seed.ts, so they never drift) plus the
- * policies written here. Every policy and number is invented.
+ * seed policies (read from src/data/seed.ts, so they never drift), the short
+ * policies written here and the full-length ones of long-zh.ts. Every policy and number is invented.
  *
  * What the core covers (brightrule#69 §1): the group and three subsidiaries
  * (and one branch under 甲公司); 同名不同标准 (the same title with different
@@ -18,6 +18,7 @@ import {
   meetingFacts, overtimeFacts, probationFacts, procurementFacts, remoteFacts, safetyFacts, trainingFacts,
   travelFacts, vehicleFacts,
 } from './families-zh.js';
+import { LONG_DEFS } from './long-zh.js';
 import { A, AE, B, C, G, UNIT_NAME } from './units.js';
 
 type Row = Record<string, unknown>;
@@ -503,5 +504,5 @@ const DEFS: PolicyDef[] = [
 ];
 
 export function coreZh(): BuiltPolicy[] {
-  return [...seedPolicies(), ...DEFS.map(buildPolicy)];
+  return [...seedPolicies(), ...[...DEFS, ...LONG_DEFS].map(buildPolicy)];
 }

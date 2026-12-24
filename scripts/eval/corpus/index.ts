@@ -9,7 +9,7 @@ import { coreZh } from './core-zh.js';
 import { DEFAULT_DISTRACTORS, DISTRACTOR_SEED, distractorUnits, distractors } from './distractors.js';
 import { CORE_UNITS, PERSONAS } from './units.js';
 
-export const CORPUS_VERSION = 'synthetic-2026-11-28';
+export const CORPUS_VERSION = 'synthetic-2026-12-24';
 
 export interface CorpusOptions {
   /** How many distractor policies (0 for the core only). */

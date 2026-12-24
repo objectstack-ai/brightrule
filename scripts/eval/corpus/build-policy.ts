@@ -3,7 +3,7 @@
  * body, the way the app stores one: `assembleBody` from src/data — the same
  * Markdown and article index as the dev seed and the import tool.
  */
-import { assembleBody, type BodyArticle } from '../../../src/data/document-text.js';
+import { assembleBody, parseArticles, zhNumber, type BodyArticle } from '../../../src/data/document-text.js';
 import type { Attachment, CorpusPolicy, Lang } from '../schema.js';
 
 /** A fact article: an id the questions name it by, its heading, its text. */
@@ -36,18 +36,10 @@ export interface PolicyDef {
   /** false: the body is the facts only (a forwarding notice), no frame articles. */
   frame?: boolean;
   facts: Fact[];
+  /** A full-length policy written as text with chapters (parseArticles), in place of `facts` and the frame articles. */
+  text?: string;
   attachments?: Attachment[];
   origin?: CorpusPolicy['origin'];
-}
-
-const ZH_DIGIT = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
-
-/** 1 → 一, 10 → 十, 12 → 十二, 20 → 二十, 35 → 三十五 (up to 99). */
-export function zhNumber(n: number): string {
-  if (n < 10) return ZH_DIGIT[n];
-  const tens = Math.floor(n / 10);
-  const ones = n % 10;
-  return `${tens === 1 ? '' : ZH_DIGIT[tens]}十${ones ? ZH_DIGIT[ones] : ''}`;
 }
 
 export const zhArticle = (n: number) => `第${zhNumber(n)}条`;
@@ -95,6 +87,12 @@ export function buildPolicy(d: PolicyDef): BuiltPolicy {
   } else if (frame) {
     const replaced = d.supersedes ? ` It replaces the ${d.supersedes}.` : '';
     push('Interpretation and effective date', `${d.dept} is responsible for interpreting this policy, which takes effect on ${d.effective}.${replaced}`, 'closing');
+  }
+  if (d.text) {
+    for (const a of parseArticles(d.text)) {
+      rows.push(a);
+      if (a.id) articles[a.id] = a.no;
+    }
   }
   const { markdown, articleIndex } = assembleBody(d.title, rows);
   return {

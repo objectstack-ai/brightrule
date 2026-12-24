@@ -131,6 +131,12 @@ export const QuestionType = z.enum([
   'clarify', // 反问
   'pinned', // 指定制度（资料包）
   'conflict', // 跨制度冲突（单独报告）
+  // 复杂题（questions/zh-complex.ts），不计入 §4.2 的比例。
+  'multi_part', // 一题多问
+  'cross_policy', // 要合用两份以上制度
+  'scenario', // 本人情景：能不能做、谁批、临界值、算多少
+  'broad_topic', // 泛问一个主题
+  'policy_info', // 问制度本身：文号、解释部门、施行日期、附件、找制度
 ]);
 export type QuestionType = z.infer<typeof QuestionType>;
 
@@ -149,6 +155,8 @@ export const ArticleRef = z.object({
 export const KeyValue = z.object({
   value: z.string(),
   any_of: z.array(z.string()).optional(),
+  /** Computed from the asker's numbers: the policies do not state it. */
+  derived: z.boolean().optional(),
 });
 export type KeyValue = z.infer<typeof KeyValue>;
 

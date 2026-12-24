@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { ARTICLES, BrightRuleSeedData } from '../seed.js';
+import { BrightRuleSeedData } from '../seed.js';
+import { ARTICLES } from '../seed-articles.js';
 import { CHARS_PER_TOKEN, countChars, estimateTokens, type ArticleIndexEntry } from '../document-text.js';
 
 type Row = Record<string, unknown>;
@@ -45,6 +46,16 @@ describe('the seeded policy bodies', () => {
         expect(span.endsWith(own[i][3])).toBe(true);
       });
     }
+  });
+
+  it('read like full policies: chapters in every issued one, and tables in the text', () => {
+    for (const p of policies.filter((x) => x.issuance_type === 'issue')) {
+      const index = p.article_index as ArticleIndexEntry[];
+      expect(index.length, String(p.title)).toBeGreaterThanOrEqual(20);
+      expect(new Set(index.map((e) => e.chapter)).size, String(p.title)).toBeGreaterThanOrEqual(5);
+      for (const c of new Set(index.map((e) => e.chapter))) expect(String(p.body_md)).toContain(`\n## ${c}\n`);
+    }
+    expect(policies.filter((p) => /^\|---/m.test(String(p.body_md))).length).toBeGreaterThanOrEqual(6);
   });
 
   it('count characters and estimate tokens from the stored text', () => {
@@ -123,12 +134,18 @@ describe("the seeded policies' class and level (brightrule#54)", () => {
 });
 
 describe('the seeded attachments', () => {
-  it('hang under 差旅费报销管理办法 itself: a table with text and a form without', () => {
-    expect(attachments.map((d) => [d.label, d.sort_no, d.has_text, d.has_images])).toEqual([
-      ['附件1', 1, true, false],
-      ['附件2', 2, false, true],
+  it('hang under their policy itself: tables with text and forms without', () => {
+    expect(attachments.map((d) => [d.policy, d.label, d.sort_no, d.has_text, d.has_images])).toEqual([
+      ['差旅费报销管理办法', '附件1', 1, true, false],
+      ['差旅费报销管理办法', '附件2', 2, false, true],
+      ['合同管理办法', '附件1', 1, true, false],
+      ['反商业贿赂与利益冲突管理规定', '附件1', 1, false, false],
     ]);
-    expect(attachments.every((d) => d.policy === '差旅费报销管理办法')).toBe(true);
+    // Every 附件N a body refers to is there.
+    for (const p of policies) {
+      const own = attachments.filter((a) => a.policy === p.title).map((a) => a.label);
+      for (const [label] of String(p.body_md).matchAll(/附件\d+/g)) expect(own, String(p.title)).toContain(label);
+    }
     for (const d of attachments) {
       expect(d).not.toHaveProperty('policy_version');
       expect(d).not.toHaveProperty('attachment_class');

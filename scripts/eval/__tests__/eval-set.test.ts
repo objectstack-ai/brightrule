@@ -110,6 +110,18 @@ describe('the synthetic corpus', () => {
     }
   });
 
+  it('has ten full-length policies: 3,000 characters, chapters, and rules only an attachment holds', () => {
+    const long = core.filter((p) => p.origin === 'core' && p.body_md.replace(/\s/g, '').length >= 3000);
+    expect(long).toHaveLength(10);
+    for (const p of long) {
+      expect(new Set(p.article_index.map((e) => e.chapter)).size, p.key).toBeGreaterThanOrEqual(6);
+      expect(p.article_index.length, p.key).toBeGreaterThanOrEqual(25);
+      // Every 附件N the body names exists.
+      for (const [label] of p.body_md.matchAll(/附件\d+/g)) expect(p.attachments.map((a) => a.label), p.key).toContain(label);
+    }
+    expect(long.filter((p) => p.attachments.some((a) => a.body_md)).length).toBeGreaterThanOrEqual(8);
+  });
+
   it('indexes every article where the body holds it', () => {
     for (const b of corePolicies()) {
       const body = Array.from(b.policy.body_md);
@@ -121,8 +133,10 @@ describe('the synthetic corpus', () => {
 });
 
 describe('the question set', () => {
-  const zh = set.questions.filter((q) => q.question_lang === 'zh' && q.policy_lang === 'zh');
-  const en = set.questions.filter((q) => !(q.question_lang === 'zh' && q.policy_lang === 'zh'));
+  const COMPLEX: Array<Question['type']> = ['multi_part', 'cross_policy', 'scenario', 'broad_topic', 'policy_info'];
+  const complex = set.questions.filter((q) => COMPLEX.includes(q.type));
+  const zh = set.questions.filter((q) => q.question_lang === 'zh' && q.policy_lang === 'zh' && !COMPLEX.includes(q.type));
+  const en = set.questions.filter((q) => q.question_lang !== 'zh' || q.policy_lang !== 'zh');
   const count = (qs: Question[], t: Question['type']) => qs.filter((q) => q.type === t).length;
 
   it('has about 250 Chinese questions in the §4.2 ratios', () => {
@@ -141,6 +155,19 @@ describe('the question set', () => {
     expect(count(zh, 'conflict')).toBeGreaterThanOrEqual(2);
     expect(count(zh, 'conflict')).toBeLessThanOrEqual(4);
     expect(zh.filter((q) => q.context_turns.length > 0).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('has about 100 complex questions over the full-length policies, each needing what its type says', () => {
+    expect(complex.length).toBeGreaterThanOrEqual(95);
+    expect(complex.length).toBeLessThanOrEqual(115);
+    for (const t of COMPLEX) expect(count(complex, t), t).toBeGreaterThanOrEqual(12);
+    for (const q of complex.filter((x) => x.type === 'cross_policy')) expect(q.expected_policies.length, q.id).toBeGreaterThanOrEqual(2);
+    for (const q of complex.filter((x) => x.type === 'multi_part')) expect(q.answer_points.length, q.id).toBeGreaterThanOrEqual(2);
+    // Every full-length policy is asked about, and in more than one way.
+    for (const p of core.filter((x) => /-03\d$/.test(x.key) && x.unit === 'DEMO-GROUP' && x.status === 'published')) {
+      const asked = complex.filter((q) => q.expected_policies.includes(p.key));
+      expect(new Set(asked.map((q) => q.type)).size, p.key).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('has an English sample of about 60 covering en→en, en→zh and zh→en', () => {
@@ -180,8 +207,14 @@ describe('the question set', () => {
 
   it("finds every key value in the text of the expected articles (calculations excepted)", () => {
     for (const q of set.questions.filter((x) => x.type !== 'calculation')) {
-      const text = q.expected_articles.map((a) => articleText(byKey.get(a.policy)!, a.article)).join('\n');
-      for (const kv of q.key_values) expect(hasKeyValue(text, kv), `${q.id}: ${kv.value}`).toBe(true);
+      let text = q.expected_articles.map((a) => articleText(byKey.get(a.policy)!, a.article)).join('\n');
+      // A question about a policy itself is answered from its record's fields.
+      if (q.type === 'policy_info') {
+        for (const p of q.expected_policies.map((k) => byKey.get(k)!)) {
+          text += `\n${[p.title, p.doc_no, p.department, p.issued_date, p.effective_date, ...p.attachments.flatMap((a) => [a.label, a.title])].join('\n')}`;
+        }
+      }
+      for (const kv of q.key_values.filter((v) => !v.derived)) expect(hasKeyValue(text, kv), `${q.id}: ${kv.value}`).toBe(true);
     }
   });
 

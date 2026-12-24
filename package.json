@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval:build": "tsx scripts/eval/build.ts",
+    "eval:retrieval": "tsx scripts/eval/retrieval.ts",
     "eval:grade": "tsx scripts/eval/grade.ts",
     "eval:drive": "tsx scripts/eval/drive.ts"
   },

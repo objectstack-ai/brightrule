@@ -4,15 +4,19 @@ import { PolicyAttachment } from '../objects/policy-attachment.object.js';
 import { PolicySuggestion } from '../objects/policy-suggestion.object.js';
 import { assembleBody, textStats } from './document-text.js';
 import { ARTICLES } from './seed-articles.js';
+import { LIBRARY } from './library/index.js';
+import { UNIT_NAME } from './library/units.js';
 
-// Sample policies — fictional demo data, loaded in dev and test only (never in
-// production). Lookups name their parent by its seed key (`title`; a business
-// unit by its `name`).
-// The articles are in seed-articles.ts: full-length texts with chapters, in the
-// shape of a real library. A policy carries its own body (brightrule#45: no
-// versions; there is no clause table, brightrule#19); its only child
-// is 制度附件. No inquiries are seeded: an inquiry is answered when it is
-// saved, so the demo asks its questions against the running app.
+// Sample policies — fictional demo data, never loaded in production. Ten are
+// written out here and in seed-articles.ts (full-length texts with chapters,
+// their attachments and original files), for dev and test; in dev the ninety
+// of library/ make it a library of a hundred. Lookups name their parent by its
+// seed key: a policy by `policy_no`, because a subsidiary's policy may have the
+// same title as the group's; a business unit by its `name`.
+// A policy carries its own body (brightrule#45: no versions; there is no clause
+// table, brightrule#19); its only child is 制度附件. No inquiries are seeded: an
+// inquiry is answered when it is saved, so the demo asks its questions against
+// the running app.
 
 const T = '差旅费报销管理办法';
 const L = '考勤与休假管理制度';
@@ -32,13 +36,15 @@ const PI = '党风廉政建设责任制实施办法';
 
 // ── 业务单元 ────────────────────────────────────────────────────────────────
 // The units a policy belongs to (`owning_unit`, a lookup to the platform's
-// sys_business_unit): the group, whose 集团机关 issues the group policies, and
-// two subsidiaries under it. Names and codes are synthetic. The object is the
+// sys_business_unit): the group, whose 集团机关 issues the group policies,
+// three subsidiaries under it, and a branch of the first. Names and codes are synthetic. The object is the
 // platform's, so the seed names it with the fields it writes rather than
 // importing its definition.
 const GROUP = '示例集团';
 const UNIT_A = '示例甲公司';
 const UNIT_B = '示例乙公司';
+const UNIT_C = '示例丙公司';
+const BRANCH_A_EAST = '示例甲公司华东分公司';
 const BusinessUnit = {
   name: 'sys_business_unit',
   fields: { name: {}, code: {}, kind: {}, parent_business_unit_id: {} },
@@ -50,6 +56,8 @@ const businessUnits = defineSeed(BusinessUnit, {
     { name: GROUP, code: 'DEMO-GROUP', kind: 'company' },
     { name: UNIT_A, code: 'DEMO-A', kind: 'company', parent_business_unit_id: GROUP },
     { name: UNIT_B, code: 'DEMO-B', kind: 'company', parent_business_unit_id: GROUP },
+    { name: UNIT_C, code: 'DEMO-C', kind: 'company', parent_business_unit_id: GROUP },
+    { name: BRANCH_A_EAST, code: 'DEMO-A-EAST', kind: 'company', parent_business_unit_id: UNIT_A },
   ],
 });
 
@@ -67,7 +75,7 @@ const categoryGroup = (category: string) =>
 const GROUP_ISSUE = { owning_unit: GROUP, issuance_type: 'issue', addressees: '集团机关各部室、各下属企业' };
 
 /**
- * The sample policies' own fields — the 制度信息表 and issuing notice of each,
+ * The hand-written policies' own fields — the 制度信息表 and issuing notice of each,
  * invented. Every one is published; the related-documents text names one
  * library policy and one outside the library (a name only), as an imported
  * info table does. The seven group policies come first; the subsidiaries'
@@ -81,8 +89,8 @@ const POLICY_ROWS = [
   { title: C, ...GROUP_ISSUE, issued_date: '2026-05-26',  policy_no: 'CMP-005', doc_no: '示例集团法字〔2026〕5号', issuing_unit: '集团', category: 'compliance', policy_level: 'level_3', department: '法务部', related_documents: `《${G}》`, status: 'published', effective_date: '2026-06-01', next_review_date: '2027-05-31', summary: '合同起草、审查、签署与归档。' },
   { title: BR, ...GROUP_ISSUE, issued_date: '2026-01-10',  policy_no: 'GOV-006', doc_no: '示例集团办字〔2026〕1号', issuing_unit: '集团', category: 'governance', policy_level: 'level_1', department: '董事会办公室', review_body: '党委会', decision_body: '董事会', status: 'published', effective_date: '2026-01-15', next_review_date: '2027-01-14', summary: '董事会会议的召集、通知、表决与记录。' },
   { title: PI, ...GROUP_ISSUE, issued_date: '2026-04-08',  policy_no: 'PTY-007', doc_no: '示例集团纪字〔2026〕2号', issuing_unit: '集团', category: 'party', policy_level: 'level_3', department: '纪检监察室', decision_body: '党委会', status: 'published', effective_date: '2026-04-15', next_review_date: '2027-04-14', summary: '党风廉政建设的责任分工、廉政谈话与考核。' },
-  { title: FC, policy_no: 'A-LAW-001', doc_no: '示例甲司办字〔2026〕7号', issuing_unit: '示例甲公司', owning_unit: UNIT_A, issuance_type: 'forward', parent_policy: C, addressees: '本单位各部门、各项目部', category: 'compliance', policy_level: 'level_3', department: '综合办公室', status: 'published', issued_date: '2026-06-10', effective_date: '2026-06-10', next_review_date: '2027-06-09', summary: '转发集团合同管理办法，明确本单位的合同初审部门。' },
-  { title: RS, policy_no: 'B-IT-001', doc_no: '示例乙司综字〔2026〕4号', issuing_unit: '示例乙公司', owning_unit: UNIT_B, issuance_type: 'reference', parent_policy: S, addressees: '本单位各部门', category: 'it', policy_level: 'level_3', department: '综合部', status: 'published', issued_date: '2026-06-01', effective_date: '2026-06-01', next_review_date: '2026-12-31', summary: '参照执行集团信息安全管理规定，指定本单位信息安全联络人。' },
+  { title: FC, policy_no: 'A-LAW-001', doc_no: '示例甲司办字〔2026〕7号', issuing_unit: '示例甲公司', owning_unit: UNIT_A, issuance_type: 'forward', parent_policy: 'CMP-005', addressees: '本单位各部门、各项目部', category: 'compliance', policy_level: 'level_3', department: '综合办公室', status: 'published', issued_date: '2026-06-10', effective_date: '2026-06-10', next_review_date: '2027-06-09', summary: '转发集团合同管理办法，明确本单位的合同初审部门。' },
+  { title: RS, policy_no: 'B-IT-001', doc_no: '示例乙司综字〔2026〕4号', issuing_unit: '示例乙公司', owning_unit: UNIT_B, issuance_type: 'reference', parent_policy: 'IT-003', addressees: '本单位各部门', category: 'it', policy_level: 'level_3', department: '综合部', status: 'published', issued_date: '2026-06-01', effective_date: '2026-06-01', next_review_date: '2026-12-31', summary: '参照执行集团信息安全管理规定，指定本单位信息安全联络人。' },
   { title: AR, policy_no: 'B-ADM-002', doc_no: '示例乙司综字〔2026〕9号', issuing_unit: '示例乙公司', owning_unit: UNIT_B, issuance_type: 'issue', addressees: '本单位各部门', category: 'admin', policy_level: 'level_3', department: '综合部', status: 'published', issued_date: '2026-08-15', effective_date: '2026-09-01', next_review_date: '2027-08-31', summary: '档案的归档、保管与借阅；试行一年。' },
 ];
 
@@ -98,12 +106,65 @@ const withBody = (p: (typeof POLICY_ROWS)[number]) => {
 
 const policies = defineSeed(Policy, {
   env: ['dev', 'test'],
-  externalId: 'title',
+  externalId: 'policy_no',
   records: POLICY_ROWS.map(withBody),
 });
 
+// ── 制度库 ──────────────────────────────────────────────────────────────────
+// The rest of the library, in the same columns. Dev only: cutting ninety full
+// texts into clauses takes longer than a test's boot waits for its seed
+// (__tests__/test-config.ts is what a test boots). 限定范围 policies stay out:
+// nothing in the app narrows who may read one policy (brightrule#70), so the
+// demo would show everyone a text that says it is not for them. Only the
+// evaluation loads those.
+const LIBRARY_POLICIES = LIBRARY.map((b) => b.policy).filter((p) => !p.restricted_to);
+
+/** 复审日期: a year after the policy takes effect, less a day. */
+const reviewDate = (effective: string) => {
+  const d = new Date(`${effective}T00:00:00Z`);
+  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+const libraryRow = (p: (typeof LIBRARY_POLICIES)[number]) => {
+  const { text_chars, text_tokens } = textStats(p.body_md);
+  return {
+    policy_no: p.key,
+    title: p.title,
+    ...(p.doc_no ? { doc_no: p.doc_no } : {}),
+    issuing_unit: p.unit === 'DEMO-GROUP' ? '集团' : p.issuing_unit,
+    owning_unit: UNIT_NAME[p.unit],
+    issuance_type: p.issuance_type,
+    ...(p.parent ? { parent_policy: p.parent } : {}),
+    addressees: p.addressees,
+    category: p.category,
+    category_group: p.category_group,
+    policy_level: p.policy_level,
+    department: p.department,
+    status: p.status,
+    issued_date: p.issued_date,
+    effective_date: p.effective_date,
+    ...(p.status === 'published' && p.effective_date ? { next_review_date: reviewDate(p.effective_date) } : {}),
+    ...(p.summary ? { summary: p.summary } : {}),
+    is_trial: p.is_trial,
+    body_md: p.body_md,
+    article_index: p.article_index,
+    text_chars,
+    text_tokens,
+    has_images: false,
+  };
+};
+
+const libraryPolicies = defineSeed(Policy, {
+  env: ['dev'],
+  externalId: 'policy_no',
+  records: LIBRARY_POLICIES.map(libraryRow),
+});
+
 // ── 原件与附件 ──────────────────────────────────────────────────────────────
-// Every body and attachment carries an original file. This repository is
+// Every hand-written body and attachment carries an original file (the
+// library's policies have none, only their text). This repository is
 // public and ships no real policy and no docx / PDF (brightrule#4), so each
 // original is a SYNTHETIC plain-text placeholder under fixtures/originals/,
 // marked 合成示例 in its first line, written into the file field with
@@ -157,10 +218,10 @@ const originalOf = (file: string, name: string) =>
 // that carried its file would take every attachment down with it.
 const policyOriginals = defineSeed(Policy, {
   env: ['dev', 'test'],
-  externalId: 'title',
+  externalId: 'policy_no',
   mode: 'update',
   records: POLICY_ROWS.map((p) => ({
-    title: p.title,
+    policy_no: p.policy_no,
     ...originalOf(`${FILE_STEM[p.title]}-body.txt`, `${p.title}（合成示例原件）.txt`),
   })),
 });
@@ -205,7 +266,7 @@ const attachments = defineSeed(PolicyAttachment, {
     {
       title: '住宿标准表',
       label: '附件1',
-      policy: T,
+      policy: 'FIN-001',
       sort_no: 1,
       body_md: LODGING_TABLE,
       ...textStats(LODGING_TABLE),
@@ -217,7 +278,7 @@ const attachments = defineSeed(PolicyAttachment, {
       // signature area is a picture a person has yet to look at.
       title: '出差审批单',
       label: '附件2',
-      policy: T,
+      policy: 'FIN-001',
       sort_no: 2,
       ...textStats(undefined),
       has_images: true,
@@ -227,7 +288,7 @@ const attachments = defineSeed(PolicyAttachment, {
     {
       title: '合同台账',
       label: '附件1',
-      policy: C,
+      policy: 'CMP-005',
       sort_no: 1,
       body_md: CONTRACT_LEDGER,
       ...textStats(CONTRACT_LEDGER),
@@ -237,13 +298,23 @@ const attachments = defineSeed(PolicyAttachment, {
     {
       title: '利益冲突申报表',
       label: '附件1',
-      policy: G,
+      policy: 'CMP-004',
       sort_no: 1,
       ...textStats(undefined),
       has_images: false,
       ...originalOf('gifts-attachment-1.txt', `${G} 附件1 利益冲突申报表（合成示例原件）.txt`),
     },
   ],
+});
+
+// The library's attachments: their text only, in a dataset of their own (the
+// one above names seed files, which a load from source refuses).
+const libraryAttachments = defineSeed(PolicyAttachment, {
+  env: ['dev'],
+  externalId: ['policy', 'sort_no'],
+  records: LIBRARY_POLICIES.flatMap((p) =>
+    p.attachments.map((a) => ({ policy: p.key, title: a.title, label: a.label, sort_no: a.sort_no, ...(a.body_md ? { body_md: a.body_md } : {}), ...textStats(a.body_md), has_images: false })),
+  ),
 });
 
 // ── 制度意见 ───────────────────────────────────────────────────────────────
@@ -256,7 +327,7 @@ const suggestions = defineSeed(PolicySuggestion, {
   externalId: ['policy', 'article'],
   records: [
     {
-      policy: T,
+      policy: 'FIN-001',
       source: 'ai_diagnosis',
       category_group: 'defect',
       category: 'ambiguity',
@@ -271,7 +342,7 @@ const suggestions = defineSeed(PolicySuggestion, {
       run_info: { source: 'seed', note: '合成示例，非 AI 生成' },
     },
     {
-      policy: T,
+      policy: 'FIN-001',
       source: 'ai_diagnosis',
       category_group: 'defect',
       category: 'cross_policy_conflict',
@@ -280,7 +351,7 @@ const suggestions = defineSeed(PolicySuggestion, {
       quote: ARTICLES.find(([p, no]) => p === T && no === '第八条')![3],
       finding: '「按实际出差天数计算」没有说明出发、返回当天是否计入；出差天数的口径应与《考勤与休假管理制度》的考勤记录一致。',
       suggestion: '写明出发、返回当天的计算方法，并注明以考勤记录的出差天数为准。',
-      related_policy: L,
+      related_policy: 'HR-002',
       status: 'discussing',
       batch_id: DIAGNOSIS_BATCH,
       diagnosed_at: '2026-11-26T09:00:00.000Z',
@@ -289,4 +360,4 @@ const suggestions = defineSeed(PolicySuggestion, {
   ],
 });
 
-export const BrightRuleSeedData = [businessUnits, policies, policyOriginals, attachments, suggestions];
+export const BrightRuleSeedData = [businessUnits, policies, policyOriginals, attachments, libraryPolicies, libraryAttachments, suggestions];

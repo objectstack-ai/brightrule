@@ -6,7 +6,7 @@
  * adopted by reference, a trial, an abolished and a draft version, a
  * restricted policy, tiers by rank. Every name and number is invented.
  */
-import { buildPolicy, type BuiltPolicy, type Fact, type PolicyDef } from './build-policy.js';
+import { buildPolicy, type BuiltPolicy, type Fact, type PolicyDef } from '../../../src/data/library/build-policy.js';
 import { INTL, SG, UK, UNIT_NAME } from './units.js';
 
 const inn = UNIT_NAME[INTL];

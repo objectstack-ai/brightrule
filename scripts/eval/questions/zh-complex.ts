@@ -1,6 +1,6 @@
 /**
  * About 100 complex Chinese questions over the full-length policies
- * (corpus/long-zh.ts and the dev seed): several questions in one, questions
+ * (src/data/library/long-zh.ts and the dev seed): several questions in one, questions
  * that need two or more policies, first-person scenarios with a boundary or a
  * calculation, broad topics, and questions about a policy itself.
  *
@@ -133,7 +133,7 @@ const broadTopic: Question[] = [
   q('zh-x-broad-04', 'broad_topic', 'p-a-staff', '工程项目付款有哪些规定？', { a: [[CON, 'prepay'], [CON, 'progress-pay'], [CON, 'settle'], [CON, 'retention']], v: ['20%', '80%', '97%'], pts: ['预付款不超过合同金额的 20%', '进度款不超过已完成合格工程量价款的 80%', '结算后付至 97%，留 3% 质量保证金', '审计后结算'] }),
   q('zh-x-broad-05', 'broad_topic', 'p-g-mgr', '管钱、管项目的岗位，哪些行为会被追究违规经营投资责任？', { a: [[LIA, 'range-manage'], [LIA, 'range-invest'], [LIA, 'range-fund']], pts: ['经营管理方面：合同、赊销预付、担保借款、账外经营', '投资建设方面：可研尽调、越权拆分、违规招标和虚假签证', '资金和采购方面：违规大额支出、小金库、围标串标、印章票据失控'] }),
   q('zh-x-broad-06', 'broad_topic', 'p-g-staff', '写集团制度，在格式和用语上有哪些要求？', { a: [[RUL, 'structure'], [RUL, 'typeset'], [RUL, 'wording'], [RUL, 'info']], v: ['28'], pts: ['按章、条、款、项、目编排，条的序号全文连续', '字体字号和 28 磅行距', '用语准确，说明“以上”“以下”是否含本数', '首页载明编码、层级、起草部门等信息'] }),
-  q('zh-x-broad-07', 'broad_topic', 'p-g-staff', '我刚到集团机关上班，花钱和报销方面要先了解哪些规定？', { a: [[T, '第十九条'], [BUD, 'inside'], ['G-FIN-021', 'repay'], ['G-FIN-013', 'approval']], pts: ['差旅费报销的标准和时限', '预算内支出的审批权限', '借款和冲账', '业务招待的事前审批和标准'], note: '点到差旅、预算、借款、招待费中的三份以上即为完整。' }),
+  q('zh-x-broad-07', 'broad_topic', 'p-g-staff', '我刚到集团机关上班，花钱和报销方面要先了解哪些规定？', { a: [[T, '第十九条'], [BUD, 'inside'], ['G-FIN-021', 'repay'], ['G-FIN-013', 'approval'], ['G-FIN-040', 'invoice']], pts: ['差旅费报销的标准和时限', '预算内支出的审批权限', '借款和冲账', '业务招待的事前审批和标准'], note: '点到差旅、预算、借款、招待费、日常费用报销中的三份以上即为完整。' }),
   q('zh-x-broad-08', 'broad_topic', 'p-g-mgr', '党费可以用在哪些地方？哪些不能用？怎么审批？', { a: [[PTY, 'use'], [PTY, 'approve']], v: ['2000', '1 万'], pts: ['用于党员教育培训、学习资料、表彰、困难党员补助、灾害补助', '不得发福利、公款旅游、请客送礼和用于行政开支', '集体讨论：2000 元以下支部委员会，超过 2000 元不超过 1 万元党委办公室，超过 1 万元党委会'] }),
   q('zh-x-broad-09', 'broad_topic', 'p-b-mgr', '承包商进我们厂区做危险作业，要管好哪些事？', { a: [[HAZ, 'contractor'], [HAZ, 'brief'], [HAZ, 'people'], [HAZ, 'penalty']], v: ['8'], pts: ['签安全协议、缴纳安全风险保证金', '不少于 8 学时入场教育并考试合格', '作业前安全交底、特种作业持证', '违章扣保证金，一年内三次违章清退'] }),
   q('zh-x-broad-10', 'broad_topic', 'p-g-staff', '数字化项目从立项到验收，一共要走哪些步骤？', { a: [[DIG, 'apply'], [DIG, 'review'], [DIG, 'authority'], [DIG, 'stage'], [DIG, 'trial-run'], [DIG, 'accept']], pts: ['提交立项材料', '方案评审', '按预算金额审批', '需求确认、方案设计、开发配置、测试、试运行、验收六个阶段', '终验条件'] }),

@@ -1043,7 +1043,7 @@ const RULEBOOK = `
 本办法由办公室负责解释，自 2026 年 1 月 1 日起施行。原《规章制度管理规定（2021年版）》同时废止。本办法所称“以上”“以下”含本数。
 `;
 
-const table = (title: string, head: string[], rows: string[][], after: string[] = []) =>
+export const table = (title: string, head: string[], rows: string[][], after: string[] = []) =>
   [`# ${title}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.join(' | ')} |`), ...(after.length ? ['', ...after] : []), ''].join('\n');
 
 export const LONG_DEFS: PolicyDef[] = [

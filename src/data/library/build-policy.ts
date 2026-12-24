@@ -1,10 +1,52 @@
 /**
- * Turn a policy definition (its facts as articles) into a corpus policy with a
- * body, the way the app stores one: `assembleBody` from src/data — the same
- * Markdown and article index as the dev seed and the import tool.
+ * Turn a policy definition (its facts as articles) into a policy with a body,
+ * the way the app stores one: `assembleBody` — the same Markdown and article
+ * index as the hand-written seed policies and the import tool. The demo seed
+ * and the evaluation corpus (scripts/eval) both build their policies here.
  */
-import { assembleBody, parseArticles, zhNumber, type BodyArticle } from '../../../src/data/document-text.js';
-import type { Attachment, CorpusPolicy, Lang } from '../schema.js';
+import { assembleBody, parseArticles, zhNumber, type ArticleIndexEntry, type BodyArticle } from '../document-text.js';
+
+export type Lang = 'zh' | 'en';
+
+/** 制度附件: its label in the body (附件1), its title, and the text when it has one. */
+export interface LibraryAttachment {
+  label: string;
+  title: string;
+  sort_no: number;
+  body_md?: string;
+}
+
+/** A built policy; a `CorpusPolicy` of scripts/eval/schema.ts. */
+export interface LibraryPolicy {
+  /** Stable id, stored as `policy_no`. */
+  key: string;
+  title: string;
+  /** Owning unit's code. */
+  unit: string;
+  lang: Lang;
+  status: 'draft' | 'published' | 'revising' | 'abolished';
+  issuance_type: 'issue' | 'forward' | 'reference';
+  /** The forwarded / followed policy's key. */
+  parent?: string;
+  doc_no?: string;
+  issuing_unit?: string;
+  category: string;
+  category_group: 'governance' | 'operations' | 'party';
+  policy_level?: 'level_1' | 'level_2' | 'level_3';
+  department?: string;
+  addressees?: string;
+  issued_date?: string;
+  effective_date?: string;
+  summary?: string;
+  is_trial: boolean;
+  /** 限定范围: meant only for the named audience. */
+  restricted_to?: string;
+  body_md: string;
+  article_index: ArticleIndexEntry[];
+  attachments: LibraryAttachment[];
+  /** Where the policy comes from, as the evaluation reports it. */
+  origin: 'seed' | 'core' | 'distractor';
+}
 
 /** A fact article: an id the questions name it by, its heading, its text. */
 export type Fact = [id: string, title: string, text: string];
@@ -15,15 +57,15 @@ export interface PolicyDef {
   unit: string;
   unitName: string;
   lang?: Lang;
-  status?: CorpusPolicy['status'];
+  status?: LibraryPolicy['status'];
   category: string;
-  level?: CorpusPolicy['policy_level'];
+  level?: LibraryPolicy['policy_level'];
   dept: string;
   docNo?: string;
   issued: string;
   effective: string;
   summary?: string;
-  issuance?: CorpusPolicy['issuance_type'];
+  issuance?: LibraryPolicy['issuance_type'];
   parent?: string;
   addressees?: string;
   restrictedTo?: string;
@@ -38,8 +80,8 @@ export interface PolicyDef {
   facts: Fact[];
   /** A full-length policy written as text with chapters (parseArticles), in place of `facts` and the frame articles. */
   text?: string;
-  attachments?: Attachment[];
-  origin?: CorpusPolicy['origin'];
+  attachments?: LibraryAttachment[];
+  origin?: LibraryPolicy['origin'];
 }
 
 export const zhArticle = (n: number) => `第${zhNumber(n)}条`;
@@ -48,12 +90,12 @@ export const enArticle = (n: number) => `Article ${n}`;
 const kindOf = (title: string) => title.match(/(办法|规定|制度|细则|规则|标准|规范)/)?.[1] ?? '制度';
 
 /** Category → 大类, as src/qa/policy-category-group.hook.ts derives it. */
-export const categoryGroup = (category: string): CorpusPolicy['category_group'] =>
+export const categoryGroup = (category: string): LibraryPolicy['category_group'] =>
   category === 'governance' ? 'governance' : category === 'party' ? 'party' : 'operations';
 
 export interface BuiltPolicy {
-  policy: CorpusPolicy;
-  /** fact id → article number (第X条 / Article N). */
+  policy: LibraryPolicy;
+  /** fact id → article number (第X条 / Article N); a `text` policy's articles also go by their number. */
   articles: Record<string, string>;
 }
 
@@ -91,6 +133,7 @@ export function buildPolicy(d: PolicyDef): BuiltPolicy {
   if (d.text) {
     for (const a of parseArticles(d.text)) {
       rows.push(a);
+      articles[a.no] = a.no;
       if (a.id) articles[a.id] = a.no;
     }
   }

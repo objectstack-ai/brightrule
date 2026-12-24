@@ -15,23 +15,16 @@
  *   │  └─ Example Singapore Pte. Ltd. DEMO-SG
  *   └─ 40 distractor companies DEMO-Dnn (no persona; crowd the catalog)
  */
+import { A, AE, B, C, G, UNIT_NAME as LIBRARY_UNIT_NAME } from '../../../src/data/library/units.js';
 import type { Persona, Unit } from '../schema.js';
 
-export const G = 'DEMO-GROUP';
-export const A = 'DEMO-A';
-export const AE = 'DEMO-A-EAST';
-export const B = 'DEMO-B';
-export const C = 'DEMO-C';
+export { A, AE, B, C, G };
 export const INTL = 'DEMO-INTL';
 export const UK = 'DEMO-UK';
 export const SG = 'DEMO-SG';
 
 export const UNIT_NAME: Record<string, string> = {
-  [G]: '示例集团',
-  [A]: '示例甲公司',
-  [AE]: '示例甲公司华东分公司',
-  [B]: '示例乙公司',
-  [C]: '示例丙公司',
+  ...LIBRARY_UNIT_NAME,
   [INTL]: 'Example International Ltd.',
   [UK]: 'Example UK Ltd.',
   [SG]: 'Example Singapore Pte. Ltd.',

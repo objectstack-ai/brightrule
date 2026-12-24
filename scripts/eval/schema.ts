@@ -136,6 +136,7 @@ export const QuestionType = z.enum([
   'cross_policy', // 要合用两份以上制度
   'scenario', // 本人情景：能不能做、谁批、临界值、算多少
   'broad_topic', // 泛问一个主题
+  'similar_policy', // 相似制度里选对那一份（questions/zh-similar.ts）
   'policy_info', // 问制度本身：文号、解释部门、施行日期、附件、找制度
 ]);
 export type QuestionType = z.infer<typeof QuestionType>;

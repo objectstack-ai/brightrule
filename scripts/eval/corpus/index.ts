@@ -3,13 +3,13 @@
  * dev seed's ten policies), the English sample and the generated distractors.
  */
 import { Corpus } from '../schema.js';
-import type { BuiltPolicy } from './build-policy.js';
+import type { BuiltPolicy } from '../../../src/data/library/build-policy.js';
 import { coreEn } from './core-en.js';
 import { coreZh } from './core-zh.js';
 import { DEFAULT_DISTRACTORS, DISTRACTOR_SEED, distractorUnits, distractors } from './distractors.js';
 import { CORE_UNITS, PERSONAS } from './units.js';
 
-export const CORPUS_VERSION = 'synthetic-2026-12-24';
+export const CORPUS_VERSION = 'synthetic-2026-12-25';
 
 export interface CorpusOptions {
   /** How many distractor policies (0 for the core only). */

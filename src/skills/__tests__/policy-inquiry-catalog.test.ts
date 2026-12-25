@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootStack, type VerifyStack } from '@objectstack/verify';
-import config from '../../../objectstack.config';
+import config from '../../data/__tests__/test-config';
 import { PolicyInquirySkill } from '../policy-inquiry.skill.js';
 import { reconcilePolicyUnitRules } from '../../../scripts/sharing/policy-unit-sharing.mjs';
 

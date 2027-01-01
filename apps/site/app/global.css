@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+@theme {
+  /* The Latin letters are Archivo; Chinese characters, and the marks and quotation marks between them, come from the fonts of the reader's device. */
+  --font-sans: 'Archivo Latin', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
+  --color-fd-primary: #0e6b58;
+  --color-brand: #0e6b58;
+  --color-brand-deep: #0e5f4f;
+  --color-bright: #ffc533;
+}
+.dark {
+  --color-fd-primary: #58cfad;
+  --color-brand: #58cfad;
+}
+
+@font-face {
+  font-family: 'Archivo Latin';
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2-variations');
+  unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF;
+}
+
+.wordmark {
+  font-stretch: 112%;
+  font-weight: 600;
+}
+.display {
+  font-weight: 700;
+  line-height: 1.25;
+  /* A heading breaks after a mark and not inside a word. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* The bright line of the icon, under the words that it stands for. */
+.lit {
+  background: linear-gradient(var(--color-bright), var(--color-bright)) 0 88% / 100% 0.16em no-repeat;
+}
+
+/* A quotation mark at the start of a line stands at its edge. */
+:lang(zh) { text-spacing-trim: trim-start; }
+p:lang(zh) { text-wrap: pretty; }
+/* Chinese has no italics, and a note on a page is no quotation. */
+:is(em, blockquote):lang(zh) { font-style: normal; quotes: none; }
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* A heading that a link leads to stands below the fixed bars, the banner included. */
+.prose :is(h1, h2, h3, h4, h5, h6)[id] { scroll-margin-top: calc(7rem + var(--fd-banner-height, 0px)); }

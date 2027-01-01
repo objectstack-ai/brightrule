@@ -7,16 +7,19 @@
 
 - **制度库**：按大类、分类、层级和生效日期浏览已发布的制度，每份制度带正文、附件、文号、所属单位、发文方式（印发、转发、参照执行）和关联制度。
 - **按单位隔离可见**：集团制度全员可见，公司制度只对本公司及下级单位可见，平级单位互相看不到。
-- **AI 问询**：员工在「问制度」页直接提问，AI 只依据提问人有权查看的已发布制度作答。答复分「结论、依据、出处」三段，引用条款原文，出处可以点开，并在制度正文中定位到原文。看某一份制度时，可以点制度页页头的「问 AI」，只针对这一份提问。
+- **AI 问询**（要用 ObjectOS 企业版）：员工在「问制度」页直接提问，AI 只依据提问人有权查看的已发布制度作答。答复分「结论、依据、出处」三段，引用条款原文，出处可以点开，并在制度正文中定位到原文。看某一份制度时，可以点制度页页头的「问 AI」，只针对这一份提问。
 - **外部法规**：国家、省、市的规定可以作为外部法规录入，问询时一并参考。
-- **制度维护**（制度管理员）：维护制度台账，处理制度意见，对制度发起 AI 诊断。
+- **制度维护**（制度管理员）：维护制度台账和外部法规，处理制度意见。
 
 ## 问询方式
 
-- **应用内对话**：员工登录后在「问制度」页提问，平台按提问人身份和所属单位作答。
-- **MCP（外部 AI 客户端）**：应用同时是一个 MCP 服务器（`/api/v1/mcp`）。客户自有的大模型客户端连上后，「制度问询」技能会作为提示词 `brightrule-brightrule_policy_inquiry` 下发，读取制度时同样按调用人的权限执行。
+在应用里提问要用 ObjectOS 企业版：员工登录后在「问制度」页提问，平台按提问人身份和所属单位作答。社区版没有自带的聊天，可以查阅和维护制度。
 
 问询先在「制度条款知识库」里检索相关条款，再读整份制度作答。知识库需要环境配置嵌入模型（AI 设置中的 embedder）；没有配置时，问询会改为按制度目录查找，效果会差一些。
+
+## 外部 AI 客户端（MCP）
+
+应用同时是一个 MCP 服务器（`/api/v1/mcp`），外部 AI 客户端连上后，按调用人的权限读取制度。「制度问询」技能目前不会经 MCP 下发，客户端拿不到明规的问询规则，答复不保证有依据和出处（见 [#123](https://github.com/objectstack-ai/brightrule/issues/123)）。
 
 ## 部署
 
@@ -89,7 +92,7 @@ for OAuth, API keys, and which objects/actions become tools.
 - `objectstack.config.ts` — environment manifest and the wiring for every directory below
 - `src/objects/` — 制度 (`brightrule_policy`), 制度附件, 制度条款 (derived, one row per clause), 制度意见
 - `src/apps/`, `src/views/`, `src/pages/` — the 明规 app, its list views and the policy reading page
-- `src/skills/` — the 制度问询 skill used by the AI chat and served over MCP
+- `src/skills/` — the 制度问询 skill used by the AI chat
 - `src/knowledge/` — the 制度条款知识库 the skill searches
 - `src/qa/` — hooks: clause sync, trial / parent / category bookkeeping, suggestion intake
 - `src/security/` — permission sets: 问询人 (employees) and 制度管理员
@@ -97,6 +100,7 @@ for OAuth, API keys, and which objects/actions become tools.
 - `src/data/` — dev seed (synthetic sample policies)
 - `scripts/sharing/` — per-unit sharing rule reconciler (see 部署 above)
 - `fixtures/originals/` — synthetic sample originals for upload / preview
+- `apps/site/` — the website brightrule.app, a project of its own; its docs take 功能 and 问询方式 from this file ([README](apps/site/README.md))
 
 ## Connectors (default providers)
 

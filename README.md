@@ -87,6 +87,19 @@ OS_URL=https://… OS_EMAIL=… OS_PASSWORD=… node scripts/sharing/policy-unit
 
 脚本可以重复运行；以后如果把制度挂到一个原来没有制度的单位下，再运行一次即可。
 
+## 参与
+
+- **提 issue**：报告故障、提出需求，任何人都可以在 [issues](https://github.com/objectstack-ai/brightrule/issues) 里提。
+- **提 PR**：ObjectStack AI LLC 以外的人，先在自己的 PR 或 issue 里留言同意[贡献者协议](CLA.md)，再合并。只签一次，目前只接受个人签署。你保留自己的版权，ObjectStack AI LLC 也可以按商业许可提供你的改动。
+
+## 许可证
+
+BrightRule 明规按 [AGPL-3.0](LICENSE)（仅第 3 版，`AGPL-3.0-only`）授权，不附加例外条款。Copyright (C) 2026 ObjectStack AI LLC。以许可证原文为准。
+
+不想接受这些条款的，可以购买商业许可：[sales@objectstack.ai](mailto:sales@objectstack.ai)。在法律允许的范围内，明规不附带任何担保（AGPL 第 15、16 条）。
+
+`.claude/skills/` 里的技能和示例文件 `src/objects/note.object.ts` 来自 [ObjectStack](https://github.com/objectstack-ai/objectstack)，按 Apache-2.0 授权。
+
 ---
 
 ## Development

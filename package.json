@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "BrightRule 明规 — 集团制度管理与智能问询 (Policy Management & AI Policy Assistant)",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {
     "pnpm": ">=10.15"

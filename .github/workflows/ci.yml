@@ -65,3 +65,33 @@ jobs:
       - run: pnpm lint
 
       - run: pnpm typecheck
+
+  # Builds the website and follows every link on it. On every change, because the
+  # site takes its text from the README and from the manual in src/docs/.
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/site
+    steps:
+      - uses: actions/checkout@v7
+
+      # apps/site is a project of its own, and unlike the app it does declare a
+      # `packageManager`. The action reads the package.json at the root unless it
+      # is told otherwise, and `version` beside that field is an error.
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/site/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: apps/site/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test # the scripts that collect the text and guard a publication
+      - run: pnpm build # checks the types too
+      - run: pnpm check # every link

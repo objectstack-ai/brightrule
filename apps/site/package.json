@@ -15,7 +15,7 @@
     "typecheck": "pnpm collect --next && fumadocs-mdx && next typegen && tsc --noEmit",
     "check": "node scripts/check-links.mjs",
     "check:released": "node scripts/check-released.mjs",
-    "test": "node --test scripts/"
+    "test": "node --test scripts/collect.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.2.8",

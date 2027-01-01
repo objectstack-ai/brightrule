@@ -1,10 +1,12 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // `pnpm test` runs every `*.test.ts` in this project. A test that boots the
 // app (see note.test.ts) runs the real engine in this process, so two settings
 // differ from vitest's defaults.
 export default defineConfig({
   test: {
+    // The website (apps/site) is a project of its own, with its own tests.
+    exclude: [...configDefaults.exclude, 'apps/**'],
     // Booting the stack takes a few seconds, longer on a busy CI runner, and
     // the boot runs in a `beforeAll` hook: allow it more than the default 10s.
     hookTimeout: 60_000,

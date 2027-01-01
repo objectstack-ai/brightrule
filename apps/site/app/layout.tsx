@@ -22,7 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           search={{ options: { type: 'static', api: '/api/search' } }}
           i18n={{ locale: 'zh-Hans', translations: words }}
         >
-          {site.notice && <Banner className="bg-brand-deep text-white">{site.notice}</Banner>}
+          {site.notice && <Banner className="bg-brand-deep text-balance text-white">{site.notice}</Banner>}
           {children}
         </RootProvider>
       </body>

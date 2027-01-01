@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { baseOptions } from '@/lib/layout';
+
+export const metadata: Metadata = { title: '没有这一页' };
 
 export default function NotFound() {
   return (

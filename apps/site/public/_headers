@@ -1,0 +1,9 @@
+# Cloudflare 读取。/_next/static 下的文件名随内容变化。只缓存一天而不是一年：文件缺失时的答复也带这个头。
+/_next/static/*
+  Cache-Control: public, max-age=86400
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+# 这个文件没有扩展名，不写类型就不会压缩传输。
+/api/search
+  Content-Type: application/json; charset=utf-8

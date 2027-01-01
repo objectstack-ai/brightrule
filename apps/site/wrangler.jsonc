@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare 上的 brightrule.app：只有 `out/` 里的文件，没有 Worker 代码。
+  "name": "brightrule-site",
+  "compatibility_date": "2026-12-24",
+  "assets": {
+    "directory": "./out",
+    // 构建写出 docs/try.html，地址是 /docs/try。
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  // DNS 记录和证书由 Cloudflare 自动建立。网站只有这一个地址，搜索引擎就只收录一个。
+  "routes": [{ "pattern": "brightrule.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

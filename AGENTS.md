@@ -97,10 +97,16 @@ brightrule/
 │   ├── skills/               # AI skills
 │   ├── picklists/            # Shared option sets that select fields reuse
 │   ├── security/             # Permission sets (what signed-in users may do)
-│   └── datasets/             # Analytics datasets that dashboard widgets bind to
+│   ├── datasets/             # Analytics datasets that dashboard widgets bind to
+│   ├── books/                # The user manual's chapters
+│   └── docs/                 # The user manual's pages (Markdown)
 ```
 
-These are exactly the directories `objectstack.config.ts` wires. A new directory
+`src/docs/` is collected by the build itself: a page
+`brightrule_<chapter>_<page>.md` (chapter `staff` or `admin`, with `title`,
+`description` and an integer `order` in its front matter) needs no barrel.
+
+`objectstack.config.ts` wires the other directories. A new directory
 under `src/` is never loaded, and `pnpm run validate` neither counts nor checks
 what it holds, until its `index.ts` barrel is imported in `objectstack.config.ts`
 and handed to its stack key there.

@@ -1,0 +1,8 @@
+# 让这个目录成为独立的项目：装明规时不会装网站，装网站时也不会装明规。
+packages: []
+onlyBuiltDependencies: [esbuild, sharp]
+allowBuilds:
+  esbuild: true
+  sharp: true
+# 它的脚本只检查下载的程序，不运行也能用。
+ignoredBuiltDependencies: [workerd]

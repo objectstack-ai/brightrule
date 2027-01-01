@@ -31,7 +31,7 @@ export default function Page() {
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-2 px-5 py-8 text-sm text-fd-muted-foreground">
           <span>© 2026 ObjectStack AI LLC</span>
-          <a href="https://www.gnu.org/licenses/agpl-3.0.html" className="hover:text-fd-foreground">AGPL-3.0 许可证</a>
+          <a href={`${site.github}/blob/main/LICENSE`} className="hover:text-fd-foreground">AGPL-3.0 许可证</a>
           <Link href="/docs" className="hover:text-fd-foreground">文档</Link>
           <a href={site.github} className="hover:text-fd-foreground">源代码</a>
           <a href={`${site.github}/issues`} className="hover:text-fd-foreground">报告问题</a>

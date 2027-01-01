@@ -157,7 +157,7 @@ for OAuth, API keys, and which objects/actions become tools.
 - `objectstack.config.ts` — environment manifest and the wiring for every directory below
 - `src/objects/` — 制度 (`brightrule_policy`), 制度附件, 制度条款 (derived, one row per clause), 制度意见
 - `src/apps/`, `src/views/`, `src/pages/` — the 明规 app, its list views and the policy reading page
-- `src/skills/` — the 制度问询 skill used by the AI chat and served over MCP
+- `src/skills/` — the 制度问询 skill used by the AI chat; external MCP clients do not receive it yet (see 外部 AI 助手 above)
 - `src/knowledge/` — the 制度条款知识库 the skill searches
 - `src/qa/` — hooks: clause sync, trial / parent / category bookkeeping, suggestion intake
 - `src/security/` — permission sets: 问询人 (employees) and 制度管理员

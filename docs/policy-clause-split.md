@@ -29,4 +29,18 @@ curl -X PATCH "$OS_URL/api/v1/data/brightrule_policy/<制度 id>" \
 
 不填或填 800，切出来的条款和指纹与没有这个字段时完全一样。
 
+## 英文制度
+
+正文里没有「第X条」时，按 `Article N` 切，一条一个条款。`**Article 1** Purpose`、`Article 1. Purpose`、`## Article 1 Purpose` 都认；标题首字母要大写。句子里的引用（如 `Article 5 of this policy`）不另起一条。
+
+这条规则上线前就已发布的英文制度不会自动重切，要对每份制度保存一次。用有「制度管理员」权限集的账号，把状态按原值再写一次即可，内容不变：
+
+```bash
+curl -X PATCH "$OS_URL/api/v1/data/brightrule_policy/<制度 id>" \
+  -H "x-api-key: $OS_API_KEY" -H 'content-type: application/json' \
+  -d '{"status": "published"}'
+```
+
+正文、标题、单位、层级或检索分段写一次也会重切；只改摘要等其他字段不会。
+
 代码在 `src/qa/policy-clause.hook.ts`，测试在 `src/qa/__tests__/policy-clause.test.ts` 和 `src/security/__tests__/policy-clause-max-chars.test.ts`。

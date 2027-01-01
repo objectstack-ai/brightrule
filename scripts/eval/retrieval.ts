@@ -4,7 +4,7 @@
  * first results? No model answers here: each question is searched as asked.
  *
  *   EMBED_BASE_URL=http://localhost:8000/v1 EMBED_MODEL=bge-small-zh-v1.5 \
- *     npx tsx scripts/eval/retrieval.ts [--corpus FILE] [--questions FILE] [--type a,b] [--out FILE]
+ *     npx tsx scripts/eval/retrieval.ts [--corpus FILE] [--questions FILE] [--type a,b] [--langs zh-zh] [--out FILE]
  *
  * It repeats what the app does (src/knowledge/policy-clause.knowledge-source.ts):
  * every published policy is cut by the app's own clause hook, each clause is one
@@ -14,9 +14,10 @@
  * needs one; `EMBED_QUERY_PREFIX` for models that want one before a question).
  *
  * Left out: questions with no right clause (「无依据」 and permission questions),
- * questions already pinned to one policy, and the English sample (the hook cuts
- * an English body by heading, not by article, so a hit cannot be told). Policies restricted to an
- * audience are left out of the corpus too, as the demo never seeds them.
+ * and questions already pinned to one policy. Policies restricted to an audience
+ * are left out of the corpus too, as the demo never seeds them. `--langs` names
+ * the question-policy languages to ask, Chinese on Chinese when absent; the
+ * English sample is `--langs en-en,zh-en,en-zh`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -115,10 +116,11 @@ interface Hit {
 const corpus = Corpus.parse(JSON.parse(fs.readFileSync(flag('--corpus', path.join(HERE, 'generated', 'corpus.json')), 'utf8')));
 const set = QuestionSet.parse(JSON.parse(fs.readFileSync(flag('--questions', path.join(HERE, 'generated', 'questions.json')), 'utf8')));
 const types = flag('--type').split(',').filter(Boolean);
+const langs = flag('--langs', 'zh-zh').split(',');
 const known = new Set(corpus.policies.map((p) => p.key));
 const questions = set.questions.filter(
   (q) =>
-    q.question_lang === 'zh' && q.policy_lang === 'zh' && q.type !== 'permission' && q.type !== 'pinned' && q.expected_articles.length > 0 &&
+    langs.includes(`${q.question_lang}-${q.policy_lang}`) && q.type !== 'permission' && q.type !== 'pinned' && q.expected_articles.length > 0 &&
     q.expected_policies.every((k) => known.has(k)) && (types.length === 0 || types.includes(q.type)),
 );
 

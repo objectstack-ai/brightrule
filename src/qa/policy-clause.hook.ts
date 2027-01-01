@@ -11,9 +11,14 @@ import { defineHook } from '@objectstack/spec/data';
  * The cut (general rules, no rule names a particular policy):
  * - a body with 「第X条」 articles: one article per clause; an article longer
  *   than MAX characters is cut by paragraph, each piece keeping its article;
+ * - an English body, one with no 「第X条」: the same by 「Article N」, bold, plain
+ *   or as a heading. A reference in running text opens no clause: one that
+ *   reads on (「Article 5 of this policy」, 「Article 5(2)」), or a line that
+ *   continues a sentence (the line before ends in a comma or 「under」, 「see」 …);
  * - a body without articles: by heading, and inside a heading by leading
  *   numbers (4.6.7, 一、, （一）, 1、, 1）, ①) gathered to about TARGET characters;
- * - a heading line longer than 40 characters or with a full stop is text;
+ * - a heading line longer than 40 characters (120 in a body cut by 「Article
+ *   N」) or with a full stop is text;
  * - a table stays with its article/section; a table over MAX characters is cut
  *   into row groups, each repeating the header and the sentence before it; a
  *   「注」 line right after a table stays with it;
@@ -70,6 +75,9 @@ if (policy && policy.status === 'published') {
   const RULE = { national_rule: '国家规定', provincial_rule: '省级规定', municipal_rule: '市级规定' };
   if (RULE[policy.policy_level]) unitName = RULE[policy.policy_level];
   const ART = /^\\s*\\*{0,2}\\s*(第[一二三四五六七八九十百千零〇两\\d]+条)\\s*\\*{0,2}/;
+  // After the number: nothing more, a colon, a stop, or a heading (not a lower-case word, 「(2)」 or 「, paragraph 2」).
+  const EN = /^\\s*(?:\\*\\*?\\s*)?((?:Article|ARTICLE)\\s+\\d+[A-Z]?)\\b\\s*(?:\\*\\*?\\s*)?(?:$|[:：]|\\.(?=[\\s*]|$)|(?:[–—-]\\s+)?(?=[A-Z0-9"“‘《À-ɏ一-鿿]|[a-z][A-Z-]|[(（](?:[A-Z][A-Za-z]|[一-鿿])))/;
+  const MIDSENTENCE = /(?:[,(]|\\b(?:a|an|the|this|that|of|in|on|at|to|by|for|from|with|under|per|via|through|within|than|as|against|between|beyond|and|or|nor|but|if|when|where|while|unless|until|see|both|either|neither|only|except|is|are))\\s*$/i;
   const NUM = /^\\s*(\\d+(?:\\.\\d+){1,4}|[一二三四五六七八九十]+、|（[一二三四五六七八九十]+）|\\d+[、.．]|\\d+）|[①②③④⑤⑥⑦⑧⑨⑩])\\s*\\S/;
   const HEAD = /^(#{1,6})\\s+(.*)$/;
   const EMBED = /^\\s*\\|\\s*(?:\\|\\s*)*#?\\s*(附[件表]\\s*\\d+)\\s*(?:<br>|[:：\\s])\\s*([^|<]{0,60})/;
@@ -114,20 +122,25 @@ if (policy && policy.status === 'published') {
   };
   const splitDoc = (md) => {
     const lines = (md || '').split('\\n');
-    const hasArt = lines.some((l) => ART.test(l));
+    const zh = lines.some((l) => ART.test(l));
+    const enHead = (m) => !zh && m && EN.exec(m[2]);
+    const article = (ln, i) => zh ? ART.exec(ln) : i && MIDSENTENCE.test(lines[i - 1]) ? null : EN.exec(ln);
+    const hasArt = zh || lines.some((l, i) => article(l, i) || enHead(HEAD.exec(l)));
+    // 40 characters is a Chinese heading; an English one runs longer.
+    const isHead = (t) => realHead(t) || (hasArt && !zh && t.trim().length <= 120 && !/[.;]\\s*$/.test(t));
     const heads = {}; const units = []; let cur = null;
     const start = (path, kind) => { cur = [path, kind, []]; units.push(cur); };
     const headPath = () => Object.keys(heads).map(Number).sort((a, b) => a - b).map((k) => heads[k]);
     start([], 'section');
-    for (let ln of lines) {
-      const m = HEAD.exec(ln);
-      if (m && realHead(m[2])) {
-        const lvl = m[1].length; const txt = m[2].trim().replace(/^\\*+|\\*+$/g, '');
+    for (let [i, ln] of lines.entries()) {
+      const m = HEAD.exec(ln); const e = enHead(m);
+      if (m && (e || isHead(m[2]))) {
+        const lvl = m[1].length; const txt = e ? e[1] : m[2].trim().replace(/^\\*+|\\*+$/g, '');
         for (const k of Object.keys(heads)) if (Number(k) >= lvl) delete heads[k];
-        heads[lvl] = txt; start(headPath(), 'section'); continue;
+        heads[lvl] = txt; start(headPath(), e ? 'article' : 'section'); if (e) cur[2].push(m[2]); continue;
       }
       if (m) ln = m[2];
-      const a = ART.exec(ln);
+      const a = article(ln, i);
       if (hasArt && a) { start(headPath().concat([a[1]]), 'article'); cur[2].push(ln); continue; }
       const n = NUM.exec(ln);
       if (!hasArt && n && cur[2].join('\\n').length >= TARGET) start(headPath().concat([n[1]]), 'section');

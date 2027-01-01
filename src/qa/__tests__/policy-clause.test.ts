@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { assembleBody } from '../../data/document-text.js';
 import { CLAUSE_SYNC_SOURCE } from '../policy-clause.hook.js';
 
 const run = new Function('ctx', `return (async (ctx) => {${CLAUSE_SYNC_SOURCE}})(ctx)`) as (ctx: unknown) => Promise<void>;
@@ -154,5 +155,114 @@ describe('检索分段', () => {
     Object.assign(ctx, { object: 'brightrule_policy_attachment', event: 'afterUpdate', result: { id: 'a1', policy: 'p1' } });
     await run(ctx);
     expect(writes.inserted).toHaveLength(5);
+  });
+});
+
+describe('English policies (Article N)', () => {
+  const cut = async (body_md: string, more: Record<string, unknown> = {}) => {
+    const { ctx, writes } = fakeCtx({ id: 'p1', title: 'Travel Policy', status: 'published', owning_unit: 'u1', body_md, ...more }, []);
+    await run(ctx);
+    return writes.inserted;
+  };
+  const paths = async (lines: string[]) => (await cut(lines.join('\n'))).map((r) => r.path);
+  const text = (r: any) => r.content.slice(r.content.indexOf('\n') + 1);
+
+  it('cuts a body written by assembleBody into one clause per article', async () => {
+    const { markdown, articleIndex } = assembleBody('Travel Policy', [
+      { no: 'Article 1', title: 'Purpose', text: 'This policy sets out the rules for business travel.' },
+      { no: 'Article 2', title: 'e-Tickets', text: 'Tickets are booked online.', chapter: 'Chapter 2 Travel' },
+      { no: 'Article 3', title: '24-hour notice', text: 'See Article 2.\n\n| City | Cap |\n|---|---|\n| London | USD 250 |', chapter: 'Chapter 2 Travel' },
+    ]);
+    const rows = await cut(markdown);
+    expect(rows.map((r) => r.title)).toEqual(['Article 1', 'Article 2', 'Article 3']);
+    expect(rows.map((r) => r.path)).toEqual(['Travel Policy > Article 1', 'Travel Policy > Chapter 2 Travel > Article 2', 'Travel Policy > Chapter 2 Travel > Article 3']);
+    expect(rows.every((r) => r.kind === 'article')).toBe(true);
+    const chars = Array.from(markdown);
+    expect(rows.map(text)).toEqual(articleIndex.map(({ redacted: [from, to] }) => chars.slice(from, to).join('')));
+    expect(rows[2].section_key).toBe('p1||Travel Policy > Chapter 2 Travel');
+  });
+
+  it('cuts an article over the maximum by paragraph, each piece keeping its article; 检索分段 cuts it finer', async () => {
+    const para = (c: string) => `${c.repeat(299)}.`;
+    const { markdown } = assembleBody('Travel Policy', [
+      { no: 'Article 1', title: 'Hotel limits', text: ['a', 'b', 'c', 'd'].map(para).join('\n\n') },
+      { no: 'Article 2', title: 'Claims', text: 'Claims are due within 30 days.' },
+    ]);
+    const rows = await cut(markdown);
+    expect(rows.map((r) => r.title)).toEqual(['Article 1', 'Article 1', 'Article 2']);
+    expect(rows.every((r) => text(r).length <= 800)).toBe(true);
+    expect(rows[1].content.startsWith('【某单位｜Travel Policy】Travel Policy > Article 1\n')).toBe(true);
+    expect((await cut(markdown, { clause_max_chars: 400 })).map((r) => r.title)).toEqual(['Article 1', 'Article 1', 'Article 1', 'Article 1', 'Article 2']);
+  });
+
+  it('reads an English title and chapter longer than 40 characters as headings, a sentence as text', async () => {
+    const title = 'Information Security Policy of Example Singapore';
+    const chapter = 'Chapter 2 Passwords, devices and remote access';
+    const { markdown } = assembleBody(title, [
+      { no: 'Article 1', title: 'Scope', text: 'This policy applies to all employees.' },
+      { no: 'Article 2', title: 'Passwords', text: '## A password is at least 12 characters long.', chapter },
+    ]);
+    const rows = await cut(markdown);
+    expect(rows.map((r) => r.path)).toEqual([`${title} > Article 1`, `${title} > ${chapter} > Article 2`]);
+    expect(text(rows[0])).not.toContain('Chapter 2');
+    expect(text(rows[1])).toContain('A password is at least 12 characters long.');
+  });
+
+  it.each([
+    ['plain', 'Article 5 Hotel limits', 'Article 5'],
+    ['alone on its line', 'Article 5', 'Article 5'],
+    ['a stop', 'Article 5. Employees book online.', 'Article 5'],
+    ['a colon', 'Article 5: hotel limits', 'Article 5'],
+    ['a dash', 'Article 5 – Hotel limits', 'Article 5'],
+    ['a bracketed heading', 'Article 5 (Hotel limits)', 'Article 5'],
+    ['bold with its heading', '**Article 5 Hotel limits**', 'Article 5'],
+    ['bold with a stop inside', '**Article 5.** employees book online.', 'Article 5'],
+    ['bold, then a colon', '**Article 5**: hotel limits', 'Article 5'],
+    ['capitals', 'ARTICLE 5 HOTEL LIMITS', 'ARTICLE 5'],
+    ['an inserted number', '**Article 5A** Hotel limits', 'Article 5A'],
+    ['a Chinese heading', '**Article 5** 酒店标准', 'Article 5'],
+  ])('opens a clause at a marker: %s', async (_name, line, article) => {
+    // No blank line between: a body typed by hand often has none.
+    expect(await paths(['# Travel Policy', '**Article 4** Flights', 'Economy class', line, 'The cap is USD 250.'])).toEqual(['Travel Policy > Article 4', `Travel Policy > ${article}`]);
+  });
+
+  it('opens a clause at an article written as a heading, however long, and keeps a long one whole up to its numbers', async () => {
+    const long = 'Article 2 Hotels, meals and other costs while travelling on business';
+    const rows = await cut(['# Travel Policy', '## Article 1 Purpose', 'The rules for travel.', `## ${long}`, `1. ${'x'.repeat(300)}`, `2. ${'y'.repeat(300)}`, '3. Anything else.'].join('\n'));
+    expect(rows.map((r) => [r.path, r.kind])).toEqual([['Travel Policy > Article 1', 'article'], ['Travel Policy > Article 2', 'article']]);
+    expect(text(rows[1]).startsWith(`${long}\n1. x`)).toBe(true);
+  });
+
+  it.each([
+    ['of', 'Hotel costs above the cap are handled under', 'Article 5 of this policy.'],
+    ['a verb', 'The cap is USD 250.', 'Article 5 applies to employees who travel abroad.'],
+    ['a bold reference', 'The cap is USD 250. Exceptions are set out in', '**Article 5** of this policy.'],
+    ['the end of a sentence', 'Exceptions are handled as described in', 'Article 5. The manager decides.'],
+    ['the end of a paragraph', 'Exceptions are handled as described in', 'Article 5'],
+    ['a name in capitals', 'Personal data is processed in accordance with', 'Article 6 GDPR and national law.'],
+    ['a second reference', 'Exceptions are set out in Article 4,', 'Article 5 and the annex.'],
+    ['a paragraph number', 'The cap is USD 250.', 'Article 5(2) lists the exceptions.'],
+    ['a spaced paragraph number', 'The cap is USD 250.', 'Article 5 (2) lists the exceptions.'],
+    ['a sub-number', 'The cap is USD 250.', 'Article 5.2 lists the exceptions.'],
+    ['a range', 'The cap is USD 250.', 'Article 5-7 list the exceptions.'],
+    ['a comma', 'The cap is USD 250.', 'Article 5, paragraph 2, lists the exceptions.'],
+    ['a possessive', 'The cap is USD 250.', "Article 5's cap applies."],
+    ['a plural', 'The cap is USD 250.', 'Articles 5 and 6 list the exceptions.'],
+  ])('does not open a clause at a reference in running text: %s', async (_name, before, line) => {
+    const rows = await cut(['# Travel Policy', '', '**Article 1** Hotels', '', before, line, '', '**Article 2** Meals', '', 'USD 60 a day.'].join('\n'));
+    expect(rows.map((r) => r.title)).toEqual(['Article 1', 'Article 2']);
+    expect(rows[0].content).toContain(`${before}\n${line}`);
+  });
+
+  it('leaves a body with 第X条 articles to them, whatever English it quotes', async () => {
+    const body = ['# 某制度', '**第一条** 依据下列条款制定：', '', 'Article 5 Hotel limits', '', '**第二条** 自发布之日起施行。'].join('\n');
+    expect((await cut(body)).map((r) => r.title)).toEqual(['第一条', '第二条']);
+  });
+
+  it('cuts an English attachment by article', async () => {
+    const att = { policy: 'p1', label: 'Appendix 1', title: 'Rates', sort_no: 1, body_md: '**Article 1** Rates\n\nLow.\n\n**Article 2** Cities\n\nLondon.' };
+    const { ctx, writes } = fakeCtx({ id: 'p1', title: 'Travel Policy', status: 'published', owning_unit: 'u1', body_md: null }, [att]);
+    await run(ctx);
+    expect(writes.inserted.map((r) => [r.attachment_label, r.title])).toEqual([['Appendix 1', 'Article 1'], ['Appendix 1', 'Article 2']]);
   });
 });

@@ -213,7 +213,7 @@ export EMBED_BASE_URL=https://…/v1 EMBED_MODEL=… EMBED_API_KEY=…   # 任�
 pnpm run eval:retrieval -- --out results/retrieval.json
 ```
 
-每道中文题原样检索一次，只查提问人的单位链，内容相同的条款算一条，和应用的检索口径一致；报告制度和条款的 @1、@3、@8 命中率，@8 是问询技能一次取回的条数。向量按模型和文本存在 `generated/embeddings/`，重跑不再调用接口。无依据、权限和指定制度的题不计。2026-12-24 的结果见 [`docs/evaluation-2026-12-24.md`](../../docs/evaluation-2026-12-24.md)。
+每道中文题原样检索一次（英文小样加 `--langs en-en,zh-en,en-zh`，也可以只写一组），只查提问人的单位链，内容相同的条款算一条，和应用的检索口径一致；报告制度和条款的 @1、@3、@8 命中率，@8 是问询技能一次取回的条数。向量按模型和文本存在 `generated/embeddings/`，重跑不再调用接口。无依据、权限和指定制度的题不计。2026-12-24 的结果见 [`docs/evaluation-2026-12-24.md`](../../docs/evaluation-2026-12-24.md)。
 
 ## 评分
 

@@ -61,7 +61,7 @@ describe("a policy's 制度大类", () => {
 });
 
 describe("a policy's 制度层级", () => {
-  it('is one of the three levels of the policy system', () => {
-    expect(optionValues('policy_level')).toEqual(['level_1', 'level_2', 'level_3']);
+  it('is one of the three levels of the policy system, or marks an external rule', () => {
+    expect(optionValues('policy_level')).toEqual(['level_1', 'level_2', 'level_3', 'national_rule', 'provincial_rule', 'municipal_rule']);
   });
 });

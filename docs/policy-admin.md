@@ -62,10 +62,10 @@ AI 诊断一份制度时提出的一条建议，主从挂在制度下（`sharing
 
 ## 4 AI 诊断按钮 `brightrule_policy_diagnose`
 
-制度记录页上的动作（`record_page`），`type: 'script'`。
+制度页页头、制度列表每行上的动作（`record`），`type: 'script'`；列表勾选多条后的操作栏上是另一个动作 `brightrule_policy_diagnose_selected`（`selection`），权限相同。外部法规（国家、省级、市级规定）上不显示。
 
 - **权限**：`requiredPermissions: ['brightrule.policy_diagnose']`。同一声明两处生效：平台动作入口（`POST /api/v1/actions/brightrule_policy/brightrule_policy_diagnose`、MCP `run_action`）对没有该能力的调用者返回 403；控制台按当前用户的能力隐藏按钮。
-- **现在的行为**：沙箱脚本体只返回 `{ ok: true, message: 'AI 诊断功能开发中' }`，界面提示「AI 诊断功能开发中」。脚本体不授予任何 `ctx.api` 能力（`capabilities: []`），写不了任何数据。
+- **现在的行为**：沙箱脚本体只回一句「AI 诊断功能建设中，敬请期待」；批量时按未成功返回，避免结果显示「成功」。脚本体不授予任何 `ctx.api` 能力（`capabilities: []`），写不了任何数据。
 - 不对 AI 开放（没有 `ai.exposed`）。
 
 ## 5 为什么诊断逻辑另行立卡
@@ -83,7 +83,7 @@ AI 诊断一份制度时提出的一条建议，主从挂在制度下（`sharing
 
 | 检查 | 制度管理员 | 员工 |
 |---|---|---|
-| 制度页「AI 诊断」按钮 | 看得到，点击提示「AI 诊断功能开发中」 | 看不到 |
+| 制度页「AI 诊断」按钮 | 看得到，点击提示「AI 诊断功能建设中，敬请期待」 | 看不到 |
 | 直接调用动作接口 | 200，返回提示 | 403 |
 | 「AI 建议」导航、相关列表 | 有 | 没有；直接打开列表页提示对象不存在或无权访问 |
 | AI 建议列表、详情、新建、修改（REST） | 都可以 | 全部 403 |

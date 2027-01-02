@@ -1,3 +1,4 @@
+import { P } from '@objectstack/spec';
 import { ObjectSchema, Field } from '@objectstack/spec/data';
 
 /**
@@ -11,15 +12,28 @@ import { ObjectSchema, Field } from '@objectstack/spec/data';
  * - **Not a child of the policy.** 所属制度 is an optional lookup: a 制度空白
  *   opinion has no policy, and an opinion outlives the policy it was on (the
  *   year-end review of 立改废 counts them).
- * - **Private.** An employee sees only the opinions they filed; 制度管理员
- *   sees and works all of them (`viewAllRecords` / `modifyAllRecords`).
- * - **An employee fills four fields**: 所属制度, 涉及条款, 意见, 建议改法. The
- *   guard hook (src/qa/policy-suggestion-intake.hook.ts) strips the rest and
- *   derives 大类, 来源 and 处理状态.
- * - A policy administrator triages (类别, 严重程度, 处理人) and works each one
+ * - **The policy office's alone** (2026-12-06): only 制度管理员 is granted the
+ *   object, and sees and works every opinion (`viewAllRecords` /
+ *   `modifyAllRecords`). Employees do not file opinions for now.
+ * - **A new opinion takes four fields**: 所属制度, 涉及条款, 意见, 建议改法. The
+ *   intake hook (src/qa/policy-suggestion-intake.hook.ts) derives 大类, 来源
+ *   and 处理状态.
+ * - A new opinion is 待处理 at once: there is no triage step, since the same
+ *   administrator would read it twice. 类别 and 严重程度 are optional.
+ * - A policy administrator works each one
  *   through 处理状态, discussing it in the record's own comments.
  *
  * `quote` is taken from the redacted body (`body_md`), never the original.
+ *
+ * The edit form follows the field groups, in declaration order: the short
+ * fields of a group share a row, each multi-line text takes its own. The
+ * create form asks for those four fields only (`showOnCreate`).
+ *
+ * A field's `description` is the help line under it on the form, so it is
+ * written for the person filling it in; notes for developers are comments.
+ * What the system alone writes and reads (AI 分类结论, 诊断批次, 诊断时间,
+ * 运行记录) is `hidden`, not `readonly`: the diagnosis import writes it over
+ * the API as an administrator, and a `readonly` field would drop that.
  */
 export const PolicySuggestion = ObjectSchema.create({
   name: 'brightrule_policy_suggestion',
@@ -28,19 +42,18 @@ export const PolicySuggestion = ObjectSchema.create({
   pluralLabel: '制度意见',
   icon: 'message-square-warning',
   nameField: 'suggestion_no',
-  description: '对制度的意见：AI 诊断、问询中暴露、员工提交，由制度管理员分诊、处理',
+  description: '对制度的意见：AI 诊断、问询中暴露、员工提交，由制度管理员处理',
 
   // Record comments (and @ mentions) carry the discussion; on by default, said
   // here because the design relies on it.
   enable: { feeds: true },
 
-  searchableFields: ['finding', 'article'],
+  searchableFields: ['suggestion_no', 'finding', 'article'],
 
   fieldGroups: [
     { key: 'finding', label: '意见' },
-    { key: 'triage', label: '分诊' },
+    { key: 'triage', label: '分类' },
     { key: 'handling', label: '处理' },
-    { key: 'run', label: '运行记录', collapse: 'collapsed' },
   ],
 
   fields: {
@@ -49,7 +62,7 @@ export const PolicySuggestion = ObjectSchema.create({
       label: '所属制度',
       group: 'finding',
       deleteBehavior: 'set_null',
-      description: '「制度空白」类意见可不填',
+      description: '没有对应的制度时不填',
       // The reverse list on the policy's page.
       relatedListTitle: '制度意见',
     }),
@@ -57,28 +70,38 @@ export const PolicySuggestion = ObjectSchema.create({
       label: '涉及条款',
       maxLength: 200,
       group: 'finding',
-      description: '如「第五条」「第八条、第十一条」；针对全文的意见为空',
-    }),
-    finding: Field.textarea({ label: '意见', required: true, group: 'finding', description: '发现的问题' }),
-    suggestion: Field.textarea({ label: '建议改法', group: 'finding', description: '建议解决措施' }),
-    quote: Field.textarea({
-      label: '原文摘录',
-      group: 'finding',
-      description: '取自脱敏正文，不取原件',
+      description: '如「第五条」；针对全文时不填',
     }),
     related_policy: Field.lookup('brightrule_policy', {
       label: '相关制度',
+      showOnCreate: false,
       group: 'finding',
       deleteBehavior: 'set_null',
-      description: '与其他制度冲突、引用已废止制度时，指向对方制度',
+      description: '意见还涉及另一份制度时选，如两份制度冲突',
       // Hidden on the other policy's page (brightrule#58 review): 所属制度's
       // list is the one readers look for.
       relatedList: false,
     }),
+    finding: Field.textarea({ label: '意见', required: true, group: 'finding' }),
+    suggestion: Field.textarea({ label: '建议改法', group: 'finding' }),
+    quote: Field.textarea({
+      label: '原文摘录',
+      showOnCreate: false,
+      group: 'finding',
+    }),
+    inquiry_excerpt: Field.textarea({
+      label: '问询原文',
+      showOnCreate: false,
+      group: 'finding',
+      // The employee's question and the gist of the AI's answer.
+      visibleWhen: P`record.source == "inquiry"`,
+    }),
     source: Field.select({
       label: '来源',
+      // Set once, when the opinion is filed.
+      readonlyWhen: P`record.source != null`,
+      showOnCreate: false,
       group: 'finding',
-      description: '由系统记录',
       options: [
         { label: 'AI 诊断', value: 'ai_diagnosis' },
         { label: '问询暴露', value: 'inquiry' },
@@ -86,26 +109,11 @@ export const PolicySuggestion = ObjectSchema.create({
         { label: '导入校验', value: 'import_check' },
       ],
     }),
-    inquiry_excerpt: Field.textarea({
-      label: '问询原文',
-      group: 'finding',
-      description: '来源为问询暴露时：员工的提问和 AI 答复的要点',
-    }),
 
-    category_group: Field.select({
-      label: '大类',
-      group: 'triage',
-      description: '由类别带出',
-      options: [
-        { label: '制度缺陷', value: 'defect' },
-        { label: '匹配不上', value: 'unmatched' },
-        { label: '制度信息', value: 'metadata' },
-      ],
-    }),
     category: Field.select({
       label: '类别',
+      showOnCreate: false,
       group: 'triage',
-      description: '员工提交时不选，由分诊确定',
       options: [
         { label: '表述歧义', value: 'ambiguity' },
         { label: '可执行性', value: 'enforceability' },
@@ -122,6 +130,7 @@ export const PolicySuggestion = ObjectSchema.create({
     }),
     severity: Field.select({
       label: '严重程度',
+      showOnCreate: false,
       group: 'triage',
       options: [
         { label: '高', value: 'high', color: '#EF4444' },
@@ -129,18 +138,29 @@ export const PolicySuggestion = ObjectSchema.create({
         { label: '低', value: 'low', color: '#6B7280' },
       ],
     }),
-    triage: Field.json({
-      label: 'AI 分诊结论',
+    category_group: Field.select({
+      label: '大类',
+      showOnCreate: false,
       group: 'triage',
-      description: '建议的类别、严重程度、理由、置信度和建议处理方',
+      // Derived from 类别 by the intake hook.
+      readonly: true,
+      options: [
+        { label: '制度缺陷', value: 'defect' },
+        { label: '匹配不上', value: 'unmatched' },
+        { label: '制度信息', value: 'metadata' },
+      ],
+    }),
+    triage: Field.json({
+      label: 'AI 分类结论',
+      // The suggested category, severity, reason, confidence and handler.
+      hidden: true,
     }),
 
     status: Field.select({
       label: '处理状态',
+      showOnCreate: false,
       group: 'handling',
-      description: '新建时有类别的进「待处理」，没有的进「待分诊」',
       options: [
-        { label: '待分诊', value: 'triage', color: '#A855F7' },
         { label: '待处理', value: 'open', color: '#F59E0B' },
         { label: '讨论中', value: 'discussing', color: '#3B82F6' },
         { label: '已采纳', value: 'accepted', color: '#10B981' },
@@ -148,30 +168,48 @@ export const PolicySuggestion = ObjectSchema.create({
         { label: '重复', value: 'duplicate', color: '#9CA3AF' },
       ],
     }),
-    assignee: Field.lookup('sys_user', { label: '处理人', group: 'handling' }),
-    resolution: Field.textarea({
-      label: '处理说明',
-      group: 'handling',
-      description: '采纳或不采纳的理由、如何处理',
-    }),
+    assignee: Field.lookup('sys_user', { label: '处理人', group: 'handling', showOnCreate: false }),
     duplicate_of: Field.lookup('brightrule_policy_suggestion', {
-      label: '重复于',
+      label: '与哪条意见重复',
+      showOnCreate: false,
       group: 'handling',
       deleteBehavior: 'set_null',
-      description: '标为「重复」时指向原意见',
+      description: '选正在处理的那条意见，本条不再单独处理',
+      // Only a 重复 opinion points at another one, and it has to: moving the
+      // status to 重复 asks for it there and then.
+      visibleWhen: P`record.status == "duplicate"`,
+      requiredWhen: P`record.status == "duplicate"`,
+      // The number alone does not say which opinion it is. Labels are written
+      // out: the picker shows a bare field name in English.
+      lookupColumns: [
+        { field: 'suggestion_no', label: '编号' },
+        { field: 'finding', label: '意见' },
+        { field: 'policy', label: '所属制度' },
+        { field: 'article', label: '涉及条款' },
+        { field: 'status', label: '处理状态' },
+      ],
+      allowCreate: false,
+      // The reverse list on the other opinion's page read as 制度意见 under a
+      // 制度意见, with an 添加 button that files a duplicate on purpose.
+      relatedList: false,
+    }),
+    resolution: Field.textarea({
+      label: '处理说明',
+      showOnCreate: false,
+      group: 'handling',
     }),
 
     batch_id: Field.text({
       label: '诊断批次',
       maxLength: 64,
-      group: 'run',
-      description: '同一次诊断写入的意见共用一个批次号',
+      // One number for all the opinions one diagnosis run wrote.
+      hidden: true,
     }),
-    diagnosed_at: Field.datetime({ label: '诊断时间', group: 'run' }),
+    diagnosed_at: Field.datetime({ label: '诊断时间', hidden: true }),
     run_info: Field.json({
       label: '运行记录',
-      group: 'run',
-      description: '模型、token、耗时、诊断的维度和正文的内容哈希',
+      // Model, tokens, duration, the dimensions diagnosed and the body's hash.
+      hidden: true,
     }),
   },
 });

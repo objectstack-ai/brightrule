@@ -16,8 +16,8 @@ import { POLICY_MAINTAIN_CAPABILITY } from '../security/capabilities.js';
 // it a list view — `objectstack generate view OBJECT` writes one.
 // Navigation follows the two audiences (docs/review-2026-11-24.md, M1/M2):
 // employees see 问制度 and the library; policy administrators get 「制度维护」,
-// which also holds 制度意见 (employees file theirs from the policy page's
-// 制度意见 tab, 2026-11-27).
+// which also holds 制度意见 (theirs alone: employees do not file opinions for
+// now, 2026-12-06).
 // 制度附件 is the policy's master-detail child: it is read on the policy's
 // record page, not from a menu of its own. Employees ask in the AI chat; the
 // inquiry and clause objects are gone (brightrule#19), as are the version and
@@ -59,7 +59,11 @@ const mainApp: UI.App = {
       icon: 'book-open',
       requiredPermissions: [POLICY_MAINTAIN_CAPABILITY],
       children: [
-        { id: 'brightrule_policy_nav', type: 'object', objectName: Policy.name, label: '全部制度', icon: 'book-open' },
+        // Every record, drafts included: the maintainers' register.
+        { id: 'brightrule_policy_nav', type: 'object', objectName: Policy.name, label: '制度台账', icon: 'book-open' },
+        // 国家、省级、市级规定 (docs/external-regulations.md): employees read them
+        // through 制度库 and the links in answers; maintainers check them here.
+        { id: 'brightrule_external_rules_nav', type: 'object', objectName: Policy.name, viewName: 'external_rules', label: '外部法规', icon: 'scale' },
         {
           id: 'brightrule_policy_suggestion_nav',
           type: 'object',

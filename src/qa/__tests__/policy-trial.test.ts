@@ -48,4 +48,12 @@ describe("a policy's 试行 flag", () => {
     expect(await save({ title: null })).not.toHaveProperty('is_trial');
     expect(await save({ summary: '无标题' })).not.toHaveProperty('is_trial');
   });
+
+  it('is never set on an external rule, whatever its title says', async () => {
+    expect((await save({ title: '工资支付暂行规定', policy_level: 'national_rule' })).is_trial).toBe(false);
+    const rule = { id: 'r1', title: '劳务派遣暂行规定', policy_level: 'national_rule', is_trial: false };
+    expect((await save({ title: '劳务派遣暂行规定（修订）' }, rule)).is_trial).toBe(false);
+    // Turning a policy into an external rule clears the flag.
+    expect((await save({ policy_level: 'provincial_rule' }, { id: 'p1', title: '某暂行规定', is_trial: true })).is_trial).toBe(false);
+  });
 });

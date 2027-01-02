@@ -35,6 +35,13 @@
 // can see, so a caller who sees fewer would delete rules that are still needed.
 // The script refuses to delete when it sees no policy at all.
 
+// External rules (docs/external-regulations.md): a record whose 制度层级 is a
+// national, provincial or city rule belongs to no unit (owning_unit empty), so
+// no unit rule above opens it. A second family of rules does: one per such
+// level and per top unit of the tree (a unit with no parent), criteria
+// { policy_level: <level> }, shared with that unit and every unit under it,
+// read only. `reconcileExternalRuleRules` keeps that family; the CLI runs both.
+
 /** The name prefix of the rules this script owns. Never reuse it by hand. */
 export const RULE_PREFIX = 'brightrule_policy_unit_';
 export const POLICY_OBJECT = 'brightrule_policy';
@@ -203,6 +210,98 @@ export async function reconcilePolicyUnitRules(request, { dryRun = false, log = 
   return result;
 }
 
+/** The name prefix of the external-rule family. Never reuse it by hand. */
+export const EXTERNAL_RULE_PREFIX = 'brightrule_external_rule_';
+
+/** The 制度层级 values that mark an external rule, with the short code a rule name carries. */
+export const EXTERNAL_LEVELS = { national_rule: 'n', provincial_rule: 'p', municipal_rule: 'm' };
+
+const EXTERNAL_LEVEL_LABEL = { national_rule: '国家规定', provincial_rule: '省级规定', municipal_rule: '市级规定' };
+
+/** The stable rule name of one external level for one top unit. */
+export function externalRuleNameFor(level, unitId) {
+  return EXTERNAL_RULE_PREFIX + EXTERNAL_LEVELS[level] + '_' + ruleNameFor(unitId).slice(RULE_PREFIX.length);
+}
+
+/** The rule that opens one external level to one top unit and everyone under it. */
+export function desiredExternalRule(level, unitId, unitName) {
+  const named = unitName ? `「${unitName}」` : unitId;
+  return {
+    name: externalRuleNameFor(level, unitId),
+    label: `外部法规共享：${EXTERNAL_LEVEL_LABEL[level]}（${unitName ?? unitId}）`,
+    description:
+      `制度层级为「${EXTERNAL_LEVEL_LABEL[level]}」的外部法规，共享给${named}及其下级单位的成员（只读）。` +
+      `由 scripts/sharing/policy-unit-sharing.mjs 生成和删除，请勿手工修改（docs/external-regulations.md）。`,
+    object: POLICY_OBJECT,
+    criteria: { policy_level: level },
+    recipientType: 'unit_and_subordinates',
+    recipientId: String(unitId),
+    accessLevel: 'read',
+    active: true,
+  };
+}
+
+/** The units with no parent, with their names. Pages to the first empty page. */
+export async function topUnits(request, { pageSize = 500 } = {}) {
+  const tops = new Map();
+  for (let skip = 0; ; ) {
+    const page = await call(
+      request,
+      'GET',
+      `/data/sys_business_unit?fields=id,name,parent_business_unit_id&top=${pageSize}&skip=${skip}&sort=id`,
+    );
+    const rows = page?.records ?? page?.data ?? [];
+    if (rows.length === 0) break;
+    for (const r of rows) {
+      if (!lookupId(r.parent_business_unit_id)) tops.set(String(r.id), r.name ? String(r.name) : undefined);
+    }
+    skip += rows.length;
+  }
+  return tops;
+}
+
+/**
+ * Bring the external-rule family in line with the unit tree: every external
+ * level is opened to every top unit, whether or not a rule of that level is
+ * stored yet (a rule imported later is readable at once). A rule of the family
+ * whose top unit is gone is deleted; with no top unit at all nothing is deleted.
+ */
+export async function reconcileExternalRuleRules(request, { dryRun = false, log = () => {} } = {}) {
+  const tops = await topUnits(request);
+  const listed = await call(request, 'GET', `/sharing/rules?object=${POLICY_OBJECT}`);
+  const existing = new Map(
+    (listed?.data ?? [])
+      .filter((r) => typeof r.name === 'string' && r.name.startsWith(EXTERNAL_RULE_PREFIX))
+      .map((r) => [r.name, r]),
+  );
+  const result = { topUnits: tops.size, created: [], updated: [], unchanged: [], removed: [] };
+  const wanted = new Set();
+  for (const unitId of [...tops.keys()].sort()) {
+    for (const level of Object.keys(EXTERNAL_LEVELS)) {
+      const want = desiredExternalRule(level, unitId, tops.get(unitId));
+      wanted.add(want.name);
+      const row = existing.get(want.name);
+      if (row && ruleMatches(row, want)) {
+        result.unchanged.push(want.name);
+        continue;
+      }
+      (row ? result.updated : result.created).push(want.name);
+      log(`${row ? 'update' : 'create'} ${want.name} (${want.label})`);
+      if (!dryRun) await call(request, 'POST', '/sharing/rules', want);
+    }
+  }
+  const stale = [...existing.keys()].filter((n) => !wanted.has(n)).sort();
+  if (stale.length && tops.size === 0) {
+    throw new Error(`Saw no top unit, so refusing to delete ${stale.length} external rule(s).`);
+  }
+  for (const name of stale) {
+    result.removed.push(name);
+    log(`delete ${name}`);
+    if (!dryRun) await call(request, 'DELETE', `/sharing/rules/${encodeURIComponent(name)}`);
+  }
+  return result;
+}
+
 // ── CLI ─────────────────────────────────────────────────────────────────────
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
@@ -223,8 +322,10 @@ async function main() {
   }
   const request = (method, path, body) =>
     fetch(`${base}/api/v1${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  const result = await reconcilePolicyUnitRules(request, { dryRun, log: (m) => console.log((dryRun ? '[dry-run] ' : '') + m) });
-  console.log(JSON.stringify(result, null, 2));
+  const log = (m) => console.log((dryRun ? '[dry-run] ' : '') + m);
+  const units = await reconcilePolicyUnitRules(request, { dryRun, log });
+  const external = await reconcileExternalRuleRules(request, { dryRun, log });
+  console.log(JSON.stringify({ units, external }, null, 2));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -1,0 +1,68 @@
+name: Publish the website
+
+# Puts brightrule.app live from main: builds the files, follows every link, and
+# uploads them to Cloudflare. Only by hand; a merge publishes nothing.
+#
+# What to look at before and afterwards, and where the two secrets are:
+# apps/site/README.md, 「发布」.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-website
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the two secrets and gives them to main alone. That setting is the
+    # protection. The first step below is only a message: a branch can carry a
+    # copy of this file without it.
+    environment: website
+    defaults:
+      run:
+        working-directory: apps/site
+    steps:
+      # The button offers every branch.
+      - name: Only main is published
+        if: github.ref != 'refs/heads/main'
+        working-directory: .
+        run: |
+          echo "::error::brightrule.app is published from main, and this run is on $GITHUB_REF. Start it again with main."
+          exit 1
+
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/site/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: apps/site/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check
+
+      # The secrets reach this one step. A secret that is not there arrives as an
+      # empty text. Wrangler names the token only, so the step names both first.
+      - name: Upload to Cloudflare
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          missing=''
+          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Nothing was uploaded. Missing in the environment 'website' (Settings, Environments):$missing. See apps/site/README.md, 「发布」."
+            exit 1
+          fi
+          pnpm release

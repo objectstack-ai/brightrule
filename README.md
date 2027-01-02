@@ -3,41 +3,106 @@
 **集团制度管理与智能问询** — Policy Management & AI Policy Assistant, built on
 [ObjectStack](https://objectstack.ai).
 
-条款级、可追溯效力、问完就能办的集团制度平台：
+> 当前为预览版。明规还在开发，没有发布过正式版本。可以试用，请先不要用它管理实际的制度：在正式发布之前，不保证更新后数据还在。
 
-- **条款级引用** — 制度正文按「条」组织，回答精确引用条款号。
-- **效力可追溯** — 起草→审批→发布→修订→废止全生命周期，可查任一历史日期的有效版本。
-- **带权限的 AI 问询** — 智能体直接按提问人的行级权限读取制度，看不到的制度不会出现在回答里。
-- **问完就能办** — 「怎么办」类问题直接引导到对应业务流程。
+## 功能
 
-产品定位、架构判断与分期见 [`docs/product-brief.md`](docs/product-brief.md)（草案，待评审）；
-制度全生命周期与 AI 问询的解决方案见 [`docs/solution.md`](docs/solution.md)（草案，待评审）。
-选中一份制度问 AI（记录范围问询）、字段 / 子表 / 关联 / 附件怎样交给 AI、技能怎么用，见 [`docs/design-record-scoped-ai.md`](docs/design-record-scoped-ai.md)（草案，待评审）。
+- **制度库**：按大类、分类、层级和生效日期浏览已发布的制度，每份制度带正文、附件、文号、所属单位、发文方式（印发、转发、参照执行）和关联制度。
+- **按单位隔离可见**：集团制度全员可见，公司制度只对本公司及下级单位可见，平级单位互相看不到。
+- **AI 问询**：员工在「问制度」页直接提问，AI 只依据提问人有权查看的已发布制度作答。答复分「结论、依据、出处」三段，引用条款原文，出处可以点开，并在制度正文中定位到原文。看某一份制度时，可以点制度页页头的「问 AI」，只针对这一份提问。在应用里提问要用 ObjectOS 企业版；社区版没有自带的聊天，菜单里不会出现「问制度」。
+- **外部法规**：国家、省、市的规定可以作为外部法规录入，问询时一并参考。
+- **制度维护**（制度管理员）：维护制度台账和外部法规，处理制度意见。
 
-> 领域模型：制度（正文写在制度的 `body_md` 上，子表「制度附件」）。没有版本（brightrule#45），
-> 也没有单独的条款表和问询表（brightrule#19）：问询由 AI 直接读制度正文作答。脚手架自带的 `note` 示例对象尚未删除。
+还没有做的：审批发布、会签、阅读确认、企业微信和钉钉入口。制度页上的「AI 诊断」按钮目前只提示「功能建设中」。
 
-### 怎么问
+## 问询方式
 
-- **对话问询（主入口，ObjectOS）**：员工在 ObjectOS 的 AI 对话面板里直接提问。
-  `src/skills/policy-inquiry.skill.ts` 是「制度问询」技能：只依据提问人有权查看的已发布制度的脱敏正文
-  （制度的 `body_md`，制度附件一并读）作答、注明《制度》文号 第 N 条；点名或选中制度时只读这一份；
-  找不到依据时回答「未找到相关规定」（一期不转人工，brightrule#18）。
-  ⚠️ 截至 ObjectOS 18.6.0，平台的 `ask` 智能体还不加载应用技能（[objectstack-ai/cloud#4935](https://github.com/objectstack-ai/cloud/issues/4935)），
-  对话的回答来自 `ask` 自带的数据查询能力，技能里的规则尚未生效。
-- **MCP 问询（外部 AI 客户端）**：客户自带的大模型（Claude、DeepSeek 等）连 `/api/v1/mcp`，
-  平台把「制度问询」技能作为提示词 `brightrule-brightrule_policy_inquiry` 下发，已实测可用。
+员工登录后在「问制度」页提问，平台按提问人的身份和所属单位作答。这需要 ObjectOS 企业版。
 
-在 ObjectOS 企业版上部署见 [`deploy/objectos-ee`](deploy/objectos-ee/README.md)；
-问询路径的实测数据见 [`docs/evaluation-2026-11-23.md`](docs/evaluation-2026-11-23.md)
-（评测时还有表单问询和向量检索，两者已在 brightrule#19 下线）。
-问询的优化方向、排序和评测集设计见 [`docs/inquiry-optimization-2026-11-27.md`](docs/inquiry-optimization-2026-11-27.md)。
+问询先在「制度条款知识库」里检索相关条款，再读整份制度作答。知识库需要配置嵌入模型，在系统设置的「AI 与向量化」里填写。没有配置时，问询改为按制度目录查找，效果会差一些。
+
+## 外部 AI 助手（MCP）
+
+应用同时是一个 MCP 服务器（`/api/v1/mcp`），外部 AI 客户端连上后，按调用人的权限读取制度。「制度问询」技能本应作为提示词一起下发，目前外部客户端还拿不到，要等平台修好后的版本（[objectstack#47762](https://github.com/objectstack-ai/objectstack/issues/47762)）。
+
+## 用示例集团试用
+
+在自己的电脑上启动明规。里面有 100 份虚构的制度，属于「示例集团」和它的四个下属单位。
+
+电脑上要先装好 Git、Node.js 22 和 pnpm 10。
+
+### 启动
+
+```bash
+git clone https://github.com/objectstack-ai/brightrule.git
+cd brightrule
+pnpm install
+pnpm dev
+```
+
+终端里出现 `Server is ready` 就可以打开了。示例制度还要再装十几秒，出现 `Seeds: settled` 就是装完了。
+
+### 登录
+
+打开 <http://localhost:3000/_console/>，邮箱填 `admin@objectos.ai`，密码填 `admin123`。这个账号只用于在本机试用。
+
+### 看制度库
+
+登录后打开的就是「制度库」，里面是 89 份已发布的制度。
+
+- 用表格上方的「制度大类」「制度分类」「所属单位」和「更多」里的「制度层级」筛选。
+- 点开《差旅费报销管理办法》，默认看到正文，另有「附件」「制度信息」「下级制度」几个页签。同名的制度有几份，分属不同的单位。
+
+这个账号是系统管理员，看得到所有单位的制度。员工只看得到本单位和上级单位的。
+
+### 看制度管理员的界面
+
+「制度维护」菜单只给制度管理员看，系统管理员也要先给自己分配：
+
+1. 点左上角的「明规」，切换到「系统设置」。
+2. 打开「权限集分配」，选「制度管理员」，点「添加用户」，勾选 Dev Admin，点「确认」。
+3. 切换回「明规」，刷新页面，左侧多出「制度台账」「外部法规」「制度意见」。
+
+制度台账里是全部 100 份，包括 3 份草稿和 8 份已废止的。制度意见里有 2 条示例。外部法规是空的，没有示例。
+
+### 不能试的
+
+这样启动的是社区版，没有自带的聊天，所以看不到「问制度」和制度页上的「问 AI」。提问要用 ObjectOS 企业版。
+
+### 停止和重来
+
+在终端按 `Ctrl+C` 停止。下次运行 `pnpm dev`，改过的内容还在。想从头开始，停止后删掉 `.objectstack` 目录，再启动。
+
+## 部署
+
+- **ObjectOS 企业版**：见 [`deploy/objectos-ee`](deploy/objectos-ee/README.md)。
+- **社区版运行时（Docker）**：见下文「Deploy」一节。
+
+导入制度后，运行一次单位共享脚本，为每个所属单位建好可见性规则：
+
+```bash
+OS_URL=https://… OS_EMAIL=… OS_PASSWORD=… node scripts/sharing/policy-unit-sharing.mjs --dry-run   # 先预览
+OS_URL=https://… OS_EMAIL=… OS_PASSWORD=… node scripts/sharing/policy-unit-sharing.mjs             # 再执行
+```
+
+脚本可以重复运行；以后如果把制度挂到一个原来没有制度的单位下，再运行一次即可。
+
+## 参与
+
+- **提 issue**：报告故障、提出需求，任何人都可以在 [issues](https://github.com/objectstack-ai/brightrule/issues) 里提。
+- **提 PR**：ObjectStack AI LLC 以外的人，先在自己的 PR 或 issue 里留言同意[贡献者协议](CLA.md)，再合并。只签一次，目前只接受个人签署。你保留自己的版权，ObjectStack AI LLC 也可以按商业许可提供你的改动。
+
+## 许可证
+
+BrightRule 明规按 [AGPL-3.0](LICENSE)（仅第 3 版，`AGPL-3.0-only`）授权，不附加例外条款。Copyright (C) 2026 ObjectStack AI LLC。以许可证原文为准。
+
+不想接受这些条款的，可以购买商业许可：[sales@objectstack.ai](mailto:sales@objectstack.ai)。在法律允许的范围内，明规不附带任何担保（AGPL 第 15、16 条）。
+
+`.claude/skills/` 里的技能和示例文件 `src/objects/note.object.ts` 来自 [ObjectStack](https://github.com/objectstack-ai/objectstack)，按 Apache-2.0 授权。
 
 ---
 
 ## Development
-
-Scaffolded with `create-objectstack` (blank template, ObjectStack 18.6.0).
 
 ## Getting started
 
@@ -47,9 +112,8 @@ pnpm dev
 ```
 
 After editing any metadata (an object, view, flow, …), run `pnpm validate` —
-see [Verify your changes](#verify-your-changes) below. It is the one command
-this project's `AGENTS.md` calls unskippable: it catches mistakes that
-otherwise fail silently at runtime.
+see [Verify your changes](#verify-your-changes) below. It catches mistakes
+that otherwise fail silently at runtime.
 
 The REST API is served at `http://localhost:3000/api/v1`. Data endpoints
 require a session — the dev server seeds a login-ready admin
@@ -63,41 +127,12 @@ curl -c cookies.txt -X POST http://localhost:3000/api/v1/auth/sign-in/email \
 curl -b cookies.txt "http://localhost:3000/api/v1/data/<your_object>"
 ```
 
-## The sample `note` object
-
-`src/objects/note.object.ts` is a **sample**, there so a blank project has one
-object to boot, query and test on day one. It is not part of the app you are
-building: until you remove it, it ships in every build, is served over REST,
-is listed to any MCP client next to your own objects, and is the one entry of
-the starter app. Delete or replace it once your own objects exist:
-
-1. Delete `src/objects/note.object.ts` and its export line in
-   `src/objects/index.ts`.
-2. Delete `src/views/note.view.ts` and its export line in
-   `src/views/index.ts`, and the `Notes` entry in `src/apps/main.app.ts` (put
-   your own objects there instead — see [The Console](#the-console) below).
-3. Point `note.test.ts` at one of your own objects (rename the file to match).
-   It imports `Note`, as do the view and the app, so they stop compiling until
-   you do.
-4. Run `pnpm validate` and `pnpm test`.
-
 ## The Console
 
-`pnpm dev` also serves the admin Console at `http://localhost:3000/_console/`,
-and prints the link on boot. Open it and you will see this project's app,
-**Main**, beside the platform's own apps (Setup, Account); its `Notes` entry
-opens the list of sample notes.
-
-**An object appears in Console navigation only when an app lists it.**
-`src/apps/main.app.ts` lists the sample object, and `src/views/note.view.ts`
-draws its list. A package whose manifest type is `app` holds at most one app,
-so `main.app.ts` is the one: to show another object, add a navigation entry for
-it to that app's `navigation` (a `group` entry with children nests them) rather
-than a second app, and give it a list view. `objectstack generate view OBJECT`
-writes the view and its export line together; the Console renders both after
-the next `pnpm dev` rebuild. The
-`objectstack-ui` skill covers the shape; describing the app you want to your
-coding agent is the intended path.
+`pnpm dev` also serves the admin Console at `http://localhost:3000/_console/`.
+The app **明规** opens on 问制度; 制度库 lists the published policies, and
+制度维护 (制度台账, 外部法规, 制度意见) is shown to users holding the 制度管理员
+permission set.
 
 ## Your app is an MCP server
 
@@ -119,21 +154,17 @@ for OAuth, API keys, and which objects/actions become tools.
 
 ## Layout
 
-- `objectstack.config.ts` — environment manifest (objects, API, plugins), and
-  the wiring for every directory below
-- `src/objects/` — object definitions (one file per object); `note.object.ts`
-  is the sample described [above](#the-sample-note-object)
-- `src/apps/` — the starter app, `main.app.ts`, described in
-  [The Console](#the-console); `src/views/` — the sample object's list view
-- `src/actions/`, `src/flows/`, `src/dashboards/`, `src/skills/`,
-  `src/picklists/`, `src/security/` (permission sets), `src/datasets/`
-  (analytics datasets) — empty to start. Each directory's `index.ts`
-  exports what it holds and `objectstack.config.ts` hands those exports to the
-  stack, so `objectstack generate flow NAME` (or `view`, `action`, …) adds a
-  file and one export line, and the item is loaded, and counted by
-  `pnpm validate`, with no edit to the config
-- `note.test.ts` — the starter test `pnpm test` runs, configured by
-  `vitest.config.ts`
+- `objectstack.config.ts` — environment manifest and the wiring for every directory below
+- `src/objects/` — 制度 (`brightrule_policy`), 制度附件, 制度条款 (derived, one row per clause), 制度意见
+- `src/apps/`, `src/views/`, `src/pages/` — the 明规 app, its list views and the policy reading page
+- `src/skills/` — the 制度问询 skill used by the AI chat; external MCP clients do not receive it yet (see 外部 AI 助手 above)
+- `src/knowledge/` — the 制度条款知识库 the skill searches
+- `src/qa/` — hooks: clause sync, trial / parent / category bookkeeping, suggestion intake
+- `src/security/` — permission sets: 问询人 (employees) and 制度管理员
+- `src/actions/` — AI diagnosis of a policy, handling a suggestion
+- `src/data/` — dev seed (synthetic sample policies)
+- `scripts/sharing/` — per-unit sharing rule reconciler (see 部署 above)
+- `fixtures/originals/` — synthetic sample originals for upload / preview
 
 ## Connectors (default providers)
 
@@ -178,14 +209,12 @@ pnpm test         # your app's own tests, against the real engine
 `pnpm validate` runs the same gates as `pnpm build` and catches mistakes that
 otherwise fail *silently at runtime* — e.g. a bare `done` (instead of
 `record.done`) in an action predicate that would hide the action on every
-record. See `AGENTS.md` for the full convention.
+record.
 
-`pnpm test` checks what the app *does*. `note.test.ts` boots this app's stack
-in-process with `bootStack` from `@objectstack/verify` (in-memory database, no
-server) and asserts one business fact through its handle: a note without a
-title is refused. Write your own the same way: `stack.hooks.run` makes a real
-write through validation, permissions and hooks, and the same handle runs flows
-and actions, seeds fixtures and reads rows as a given user.
+`pnpm test` checks what the app *does*: the tests under `src/**/__tests__/`
+boot this app's stack in-process with `bootStack` from `@objectstack/verify`
+(in-memory database, no server) and assert business behaviour — visibility by
+unit, clause sync, permissions — through real writes and reads as a given user.
 
 ## Deploy
 
@@ -230,20 +259,3 @@ database (locally, `.objectstack/data/`) as an item of the package
   `npx os package install objectstack-export/NN-ID/objectstack.json --url URL`.
 
 `pnpm build` prints a notice when your local dev database holds such a change.
-
-## Next steps
-
-- Add an object: see the `objectstack-data` skill.
-- Add a view or app: see `objectstack-ui`.
-- Add a flow or automation: see `objectstack-automation`.
-- Add an AI agent: see `objectstack-ai`.
-
-Skills live in `.claude/skills/` and are committed with this project, once.
-They come from the `@objectstack/skills` dev dependency, at the version of
-`@objectstack/spec`, are installed one agent runtime at a time (see
-`AGENTS.md`), and also show up in the in-IDE assistant catalog. Re-install them
-from `node_modules` after upgrading the `@objectstack/*` packages:
-
-```bash
-npx skills@1.7.2 experimental_sync --agent claude-code --copy -y
-```

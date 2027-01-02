@@ -15,6 +15,7 @@ import * as capabilities from './src/security/capabilities';
 import * as datasets from './src/datasets';
 import * as aiContexts from './src/ai-contexts';
 import * as pages from './src/pages';
+import * as books from './src/books';
 import * as knowledgeSources from './src/knowledge';
 import { BrightRuleSeedData } from './src/data/seed';
 import { policyHooks } from './src/qa';
@@ -101,10 +102,17 @@ export default defineStack({
   permissions: exportsOf(permissions),
   // The authorization capabilities this app defines (ADR-0066 D1); the
   // permission sets above grant them, actions require them.
-  capabilities: [capabilities.PolicyDiagnoseCapability, capabilities.PolicyMaintainCapability],
+  capabilities: [
+    capabilities.PolicyDiagnoseCapability,
+    capabilities.PolicyMaintainCapability,
+    capabilities.SuggestionHandleCapability,
+  ],
   datasets: exportsOf(datasets),
   aiContexts: exportsOf(aiContexts),
   pages: exportsOf(pages),
+  // The user manual's contents. Its pages are the Markdown files of src/docs,
+  // which the build collects by itself: a page needs no export.
+  books: exportsOf(books),
   // The policy-clause knowledge source (brightrule#77): indexed when the
   // environment configures an embedder; search_knowledge serves it.
   knowledgeSources: exportsOf(knowledgeSources),

@@ -1,22 +1,31 @@
 /**
- * Distractor policies (brightrule#69 §1, absorbs brightrule#8): 1,000–2,000
- * policies owned by forty invented companies that no persona belongs to.
- * They crowd the catalog for the scale test and, because every one has a
- * body, they are real competition for a retriever too — above all the ones
- * that share a core policy's title (同名不同单位) with other numbers.
+ * Distractor policies (brightrule#69 §1, absorbs brightrule#8), of two kinds:
+ *
+ * - **Other companies'** (1,200): owned by forty invented companies that no
+ *   persona belongs to. They crowd the catalog for the scale test. An asker
+ *   cannot read them (policies are private per unit, brightrule#74), so they
+ *   never compete for a retrieval hit; they show whether the unit filter holds.
+ * - **Similar ones the asker does read** (300): of the group and of 甲 / 乙 /
+ *   丙, on the same subjects as the core policies, with other numbers, each for
+ *   one narrow audience no persona is in (外派常驻人员差旅费报销管理办法).
+ *   These compete with the right policy in every search, word for word; only
+ *   the title and the 适用范围 article tell them apart.
  *
  * Generated, never written into the repository: the same seed gives the same
  * corpus byte for byte (a test pins its hash).
  */
 import type { CorpusPolicy, Unit } from '../schema.js';
-import { buildPolicy, type Fact } from './build-policy.js';
+import { buildPolicy, type Fact } from '../../../src/data/library/build-policy.js';
 import {
   allowanceFacts, assetsFacts, disciplineFacts, hospitalityFacts, leaveFacts, loanFacts, meetingFacts,
   procurementFacts, remoteFacts, safetyFacts, trainingFacts, travelFacts, vehicleFacts,
-} from './families-zh.js';
-import { DISTRACTOR_UNITS } from './units.js';
+} from '../../../src/data/library/families-zh.js';
+import { A, B, C, DISTRACTOR_UNITS, G, UNIT_NAME } from './units.js';
 
 export const DEFAULT_DISTRACTORS = 1500;
+/** Of every five distractors, one is a similar policy on the asker's own unit chain, up to 300. */
+const SIMILAR_SHARE = 0.2;
+const SIMILAR_MAX = 300;
 export const DISTRACTOR_SEED = 20261128;
 
 /** mulberry32: a small deterministic PRNG. */
@@ -98,8 +107,58 @@ export function distractorUnits(): Unit[] {
   return DISTRACTOR_UNITS;
 }
 
+/** Who a similar policy is for: nobody the personas are, so no persona's right answer changes. */
+const AUDIENCES: Record<string, string[]> = {
+  [G]: ['外派常驻人员', '离退休返聘人员', '挂职人员', '实习生', '科研课题组', '重点工程指挥部', '驻外办事处', '培训中心', '展览馆', '技能大师工作室', '志愿服务队', '文体协会'],
+  [A]: ['外派常驻人员', '实习生', '挂职人员', '驻外办事处', '测量队', '技能大师工作室'],
+  [B]: ['外派常驻人员', '实习生', '挂职人员', '驻外办事处', '检修中心', '技能大师工作室'],
+  [C]: ['外派常驻人员', '实习生', '挂职人员', '驻外办事处', '技术服务站', '技能大师工作室'],
+};
+
+/** Families a narrow audience gets a policy of its own for; not 考勤休假, whose 婚假 / 丧假 the 「无依据」 questions rely on being absent. */
+const SIMILAR_TOPICS = FAMILY_TOPICS.filter((t) => t.title !== '考勤与休假管理制度' && t.title !== '员工奖惩管理办法');
+
+/** `count` similar policies, spread over the units and audiences in a fixed order. */
+function similar(count: number, r: Rng): CorpusPolicy[] {
+  const slots = SIMILAR_TOPICS.flatMap((topic, t) =>
+    Object.entries(AUDIENCES).flatMap(([unit, audiences]) => audiences.map((audience, a) => ({ topic, t, unit, audience, a }))),
+  )
+    .map((slot) => ({ ...slot, k: r() }))
+    .sort((x, y) => x.k - y.k);
+  if (count > slots.length) throw new Error(`at most ${slots.length} similar distractors`);
+  return slots.slice(0, count).map(({ topic, t, unit, audience, a }, i) => {
+    const issued = `2026-${String(int(r, 1, 9)).padStart(2, '0')}-${String(int(r, 1, 28)).padStart(2, '0')}`;
+    const title = `${audience}${topic.title.replace(/^员工/, '')}`;
+    const kind = topic.title.includes('规定') ? '规定' : '办法';
+    const facts = topic.facts(r);
+    return buildPolicy({
+      key: `S-${unit.replace('DEMO-', '')}-T${String(t + 1).padStart(2, '0')}-${String(a + 1).padStart(2, '0')}`,
+      title,
+      unit,
+      unitName: UNIT_NAME[unit],
+      category: topic.category,
+      level: 'level_3',
+      dept: topic.dept,
+      docNo: `${UNIT_NAME[unit].replace('公司', '司')}专字〔2026〕${i + 1}号`,
+      issued,
+      effective: issued,
+      addressees: audience,
+      scope: `本${kind}只适用于${audience}；其他部门和人员不适用本${kind}，按《${topic.title}》执行。`,
+      summary: `只适用于${audience}。`,
+      facts,
+      origin: 'distractor',
+    }).policy;
+  });
+}
+
 /** `count` distractor policies, the same for the same seed. */
 export function distractors(count = DEFAULT_DISTRACTORS, seed = DISTRACTOR_SEED): CorpusPolicy[] {
+  const near = Math.min(SIMILAR_MAX, Math.round(count * SIMILAR_SHARE));
+  return [...similar(near, prng(seed + 1)), ...otherCompanies(count - near, seed)];
+}
+
+/** `count` policies of the companies no persona belongs to. */
+function otherCompanies(count: number, seed: number): CorpusPolicy[] {
   if (count > DISTRACTOR_UNITS.length * TOPICS.length) throw new Error(`at most ${DISTRACTOR_UNITS.length * TOPICS.length} distractors`);
   const r = prng(seed);
   const perUnit = Math.ceil(count / DISTRACTOR_UNITS.length);

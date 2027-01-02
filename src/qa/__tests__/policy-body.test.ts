@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootStack, type VerifyStack } from '@objectstack/verify';
-import config from '../../../objectstack.config';
+import config from '../../data/__tests__/test-config';
 
 type Row = Record<string, unknown>;
 

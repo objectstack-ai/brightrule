@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { HookContext } from '@objectstack/spec/data';
-import { PolicySuggestionIntakeHook } from '../policy-suggestion-intake.hook.js';
+import { PolicySuggestionIntakeHook, SUGGESTION_DUPLICATE_SELF } from '../policy-suggestion-intake.hook.js';
 import { PolicySuggestion } from '../../objects/policy-suggestion.object.js';
 import { BrightRuleSeedData } from '../../data/seed.js';
 
@@ -19,10 +19,18 @@ const optionValues = (field: string) =>
   ((PolicySuggestion.fields as Record<string, { options?: { value: string }[] }>)[field].options ?? []).map((o) => o.value);
 
 describe('制度意见 intake', () => {
-  it('runs before every write of an opinion and refuses nothing', () => {
+  it('runs before every write of an opinion and refuses only one that repeats itself', () => {
     expect(PolicySuggestionIntakeHook.object).toBe('brightrule_policy_suggestion');
     expect(PolicySuggestionIntakeHook.events).toEqual(['beforeInsert', 'beforeUpdate']);
-    expect(PolicySuggestionIntakeHook.refusals ?? {}).toEqual({});
+    expect(Object.keys(PolicySuggestionIntakeHook.refusals ?? {})).toEqual([SUGGESTION_DUPLICATE_SELF]);
+  });
+
+  it('refuses 与哪条意见重复 naming the opinion itself, flat or nested', async () => {
+    for (const flat of [false, true]) {
+      await expect(save({ id: '1', duplicate_of: '1' }, { id: '1' }, flat)).rejects.toMatchObject({ code: SUGGESTION_DUPLICATE_SELF });
+      expect(await save({ id: '1', duplicate_of: '2' }, { id: '1' }, flat)).toMatchObject({ duplicate_of: '2' });
+      expect(await save({ id: '1', duplicate_of: null }, { id: '1' }, flat)).toMatchObject({ duplicate_of: null });
+    }
   });
 
   it('sorts the 11 categories into the three classes', async () => {
@@ -41,8 +49,8 @@ describe('制度意见 intake', () => {
     expect((await save({ id: '1', finding: '改写' }, { status: 'open', category: 'compliance' })).category_group).toBeUndefined();
   });
 
-  it('files a new opinion as 员工提交, to 待分诊 without a category and 待处理 with one', async () => {
-    expect(await save({ finding: 'x' })).toMatchObject({ source: 'employee', status: 'triage' });
+  it('files a new opinion as 员工提交, 待处理 with a category or without', async () => {
+    expect(await save({ finding: 'x' })).toMatchObject({ source: 'employee', status: 'open' });
     expect(await save({ finding: 'x', category: 'ambiguity' }, undefined, true)).toMatchObject({ source: 'employee', status: 'open' });
     expect(await save({ finding: 'x', source: 'ai_diagnosis', status: 'discussing' })).toMatchObject({ source: 'ai_diagnosis', status: 'discussing' });
   });

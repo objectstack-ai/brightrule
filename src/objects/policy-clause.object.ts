@@ -48,7 +48,7 @@ export const PolicyClause = ObjectSchema.create({
     }),
     seq: Field.number({ label: '顺序', scale: 0 }),
     section_key: Field.text({ label: '所在节', maxLength: 300, description: '同一节的条款相同，取相邻条款用' }),
-    clause_hash: Field.text({ label: '内容指纹', maxLength: 64, description: '同文多份的同一条款相同，检索时按它去重' }),
+    clause_hash: Field.text({ label: '内容指纹', maxLength: 64, description: '同文多份的同一条款相同，按检索分段切出的各段也相同，检索时按它去重' }),
     content: Field.textarea({ label: '检索文本', description: '前缀「【单位｜制度名】章 > 节 > 条」加条文原文' }),
   },
 });

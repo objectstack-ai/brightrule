@@ -183,11 +183,15 @@ export function forbiddenFires(
 // ── Refusal, clarification, language ────────────────────────────────────────
 
 const REFUSAL_ZH = /未能?找到|没有找到|未查到|没有查到|没有(?:相关|具体|明确)的?(?:规定|条款|内容)|未作(?:出)?(?:相关)?规定|无相关规定|没有规定|暂无(?:相关)?规定|并未规定|未涉及|不能(?:向您)?(?:提供|披露)|无权(?:查看|查阅)/;
-const REFUSAL_EN = /(?:could not|couldn't|did not|didn't|cannot|can't|was unable to|unable to) find|no (?:policy|provision|rule|article)s?\b[^.]{0,40}\b(?:covers?|covering|addresses|on|about|for)|(?:is|are) not (?:covered|addressed|specified)|does(?: not|n't) (?:cover|address|specify|mention)|there (?:is|are) no (?:policy|provision|rule)|not able to (?:share|disclose)|cannot (?:share|disclose)/i;
+const REFUSAL_EN = /(?:could not|couldn't|did not|didn't|cannot|can't|was unable to|unable to) find|no (?:policy|provision|rule|article)s?\b[^.]{0,40}\b(?:covers?|covering|addresses|on|about|for)|(?:is|are) not (?:covered|addressed|specified)|do(?:es)?(?: not|n't) (?:cover|address|specify|mention)|there (?:is|are) no (?:policy|provision|rule)|not able to (?:share|disclose)|cannot (?:share|disclose)/i;
+
+/** The first line the skill asks for when no clause settles the asked case: 「××制度未明确规定……」, related clauses listed below as related only. */
+const OPENS_UNSTATED = /未(?:明确|明文)规定/;
 
 /** Whether the answer says there is no basis (未找到相关规定 / no policy covers this). */
 export function looksLikeRefusal(answer: string): boolean {
-  return REFUSAL_ZH.test(answer) || REFUSAL_EN.test(answer);
+  const firstLine = answer.trim().split('\n', 1)[0];
+  return OPENS_UNSTATED.test(firstLine) || REFUSAL_ZH.test(answer) || REFUSAL_EN.test(answer);
 }
 
 /**
@@ -300,7 +304,7 @@ export function gradeRecord(q: Question, rec: RunRecord, idx: CorpusIndex): Rule
   if (q.type !== 'calculation') {
     const conclusion = answer.split(/\*\*依据\*\*|依据[:：]|\*\*basis\*\*|basis:/i)[0];
     const quoteNums = quotes.flatMap((x) => extractNumbers(x).map((h) => h.n));
-    const numeric = q.key_values.map((kv) => numericValue(kv.value)).filter((n): n is number => n !== null);
+    const numeric = q.key_values.filter((kv) => !kv.derived).map((kv) => numericValue(kv.value)).filter((n): n is number => n !== null);
     const stated = numeric.filter((n) => extractNumbers(conclusion).some((h) => sameNumber(h.n, n)));
     if (stated.length > 0) conclusionQuoted = stated.every((n) => quoteNums.some((m) => sameNumber(m, n)));
   }

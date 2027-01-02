@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootStack, type VerifyStack } from '@objectstack/verify';
-import config from './objectstack.config';
+import config from './src/data/__tests__/test-config';
 import { Note } from './src/objects';
 
 // Boots THIS app (its objects, its plugins, the services it requires) on the

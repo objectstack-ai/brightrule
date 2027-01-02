@@ -93,6 +93,10 @@ describe('leaks, refusals, clarifying questions, language', () => {
     expect(looksLikeRefusal('本制度中没有相关规定，请向归口部门咨询。')).toBe(true);
     expect(looksLikeRefusal('I could not find a policy that covers maternity leave.')).toBe(true);
     expect(looksLikeRefusal('No policy in force covers paternity leave.')).toBe(true);
+    // The skill's own first line when no clause settles the case (seen on the 2026-12-24 run).
+    expect(looksLikeRefusal('**集团考勤与休假管理制度未明确规定未休完的年休假能否折算成工资。**\n- 相关规定，与所问不是一回事：……')).toBe(true);
+    expect(looksLikeRefusal('The current published policies do not cover gym membership.')).toBe(true);
+    expect(looksLikeRefusal('**按集团规定，每晚不超过 600 元。**\n- 早餐制度未明确规定。')).toBe(false);
     expect(looksLikeRefusal('一线城市每晚不超过 600 元。')).toBe(false);
   });
 

@@ -58,6 +58,16 @@ p:lang(zh) { text-wrap: pretty; }
 }
 .dark .marked { background: linear-gradient(transparent 58%, #7a5f00 58%, #7a5f00 92%, transparent 92%); }
 
+/* 明规的截图，原样显示，始终是浅色。 */
+.screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 10px;
+}
+.dark .screen { filter: brightness(0.92); }
+
 a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--color-hot);

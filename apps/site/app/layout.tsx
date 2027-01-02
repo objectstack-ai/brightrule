@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: site.title, template: `%s | ${site.name}` },
   description: site.description,
-  openGraph: { siteName: site.name, type: 'website', locale: 'zh_CN', images: ['/og.png'] },
+  openGraph: { siteName: site.name, type: 'website', locale: 'zh_CN', images: [{ url: '/og.png', width: 1200, height: 630, alt: '明规：制度上的事，直接问。' }] },
   twitter: { card: 'summary_large_image' },
 };
 

@@ -25,7 +25,7 @@ pnpm preview                # http://localhost:4104，按 Cloudflare 的方式�
 | `/docs/try` 用示例集团试用 | 仓库根 `README.md` 的「用示例集团试用」 |
 | 预览版提示 | 仓库根 `README.md` 顶部的引用。首页和文档显示原文；每页顶部的提示条是一句短的，写在 `components/document.tsx`。引用去掉后，提示条也随之消失 |
 | `/docs/<章>/<页>` 用户手册 | `src/docs/brightrule_<章>_<页>.md`，应用里和网站上读到的是同一份。员工手册的章是 `staff`，制度管理员手册的章是 `admin` |
-| 首页 | `components/home.tsx` |
+| 首页 | `components/home.tsx`；截图在 `public/home/`，取自用示例集团运行的明规，不修改 |
 | `/docs` | `content/index.md` |
 | 安装和运行 | `content/run/<页>.md` |
 | 二次开发 | `content/make/<页>.md` |
@@ -105,3 +105,5 @@ pnpm preview                # http://localhost:4104，按 Cloudflare 的方式�
 ## 图标
 
 `app/icon.svg`：一份制度，荧光笔划出了要找的那一条。页面左上角的 `components/logo.tsx` 是同一个图形，没有底色。主色在 `app/global.css`。
+
+分享链接时显示的图片是 `public/og.png`，说明是 `lib/site.ts` 里的 `description`。

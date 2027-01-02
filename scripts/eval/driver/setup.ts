@@ -23,21 +23,23 @@
  *   account's view to map record ids to keys, so it needs the set too;
  * - policies (`brightrule_policy`, by `policy_no` = corpus key), then their
  *   上级制度 links, then attachments (by policy and `sort_no`);
- * - the per-unit sharing rules (`brightrule_policy_unit_<unit>`), last, by the
- *   app's own reconciler (scripts/sharing/policy-unit-sharing.mjs). Policies
- *   are private since brightrule#76 and an employee reads the ones of their
- *   unit and its parents only through these rules; without them every persona
- *   reads no policy and every search comes back empty (brightrule#93). It runs
- *   with `--skip-policies` too, since the policies may be from an earlier
- *   load, and a failure stops setup: an environment without the rules gives
- *   numbers that mean nothing.
+ * - the sharing rules, last, by the app's own reconcilers: both families that
+ *   the CLI of scripts/sharing/policy-unit-sharing.mjs keeps, in its order.
+ *   Policies are private since brightrule#76. An employee reads the ones of
+ *   their unit and its parents only through the per-unit rules
+ *   (`brightrule_policy_unit_<unit>`), and external regulations, which belong
+ *   to no unit, only through `brightrule_external_rule_<level>_<top unit>`;
+ *   without the rules every persona reads no policy and every search comes
+ *   back empty (brightrule#93). This runs with `--skip-policies` too, since
+ *   the policies may be from an earlier load, and a failure stops setup: an
+ *   environment without the rules gives numbers that mean nothing.
  *
  * Use an environment kept for evaluation: policies already there that the
  * corpus does not name are left as they are and crowd the catalog.
  */
 import { textStats } from '../../../src/data/document-text.js';
 import type { Corpus, CorpusPolicy, Unit } from '../schema.js';
-import { reconcilePolicyUnitRules, type ApiRequest } from '../../sharing/policy-unit-sharing.mjs';
+import { reconcileExternalRuleRules, reconcilePolicyUnitRules, type ApiRequest } from '../../sharing/policy-unit-sharing.mjs';
 import { call, failure, idOf, listAll, pool, signIn, type Session } from './http.js';
 
 export interface SetupOptions {
@@ -55,13 +57,21 @@ export interface SetupOptions {
   log: (line: string) => void;
 }
 
+/** What one family of sharing rules needed: how many were written, removed, or already right. */
+export interface RuleCounts {
+  created: number;
+  updated: number;
+  removed: number;
+  unchanged: number;
+}
+
 export interface SetupResult {
   units: number;
   personas: number;
   policies: { created: number; updated: number };
   attachments: number;
-  /** The per-unit sharing rules after this run: how many were written, removed, or already right. */
-  sharingRules: { created: number; updated: number; removed: number; unchanged: number };
+  /** The two families of sharing rules: policies by owning unit, and external regulations by top unit. */
+  sharingRules: { units: RuleCounts; external: RuleCounts };
   warnings: string[];
 }
 
@@ -271,24 +281,32 @@ export function apiRequest(s: Session): ApiRequest {
 }
 
 /**
- * Write the per-unit sharing rules the policies in the environment need, as
- * the administrator. Throws when a rule cannot be written: the usual cause is
- * an administrator without `manage_sharing`, which `brightrule_policy_admin`
+ * Do what the CLI of scripts/sharing/policy-unit-sharing.mjs does, as the
+ * administrator: the per-unit rules, then the external-regulation rules.
+ * Throws when either family cannot be written: the usual cause is an
+ * administrator without `manage_sharing`, which `brightrule_policy_admin`
  * does not grant.
  */
 export async function reconcileSharing(s: Session, o: Pick<SetupOptions, 'log'>): Promise<SetupResult['sharingRules']> {
-  let r;
+  const request = apiRequest(s);
+  const log = (line: string) => o.log(`sharing rules: ${line}`);
+  const count = (r: Record<keyof RuleCounts, string[]>): RuleCounts => ({
+    created: r.created.length, updated: r.updated.length, removed: r.removed.length, unchanged: r.unchanged.length,
+  });
   try {
-    r = await reconcilePolicyUnitRules(apiRequest(s), { log: (line) => o.log(`sharing rules: ${line}`) });
+    const units = await reconcilePolicyUnitRules(request, { log });
+    const external = await reconcileExternalRuleRules(request, { log });
+    const result = { units: count(units), external: count(external) };
+    log(`${units.units} unit(s) own ${units.policies} policies: ${JSON.stringify(result.units)}`);
+    log(`external regulations, ${external.topUnits} top unit(s): ${JSON.stringify(result.external)}`);
+    return result;
   } catch (e) {
     throw new Error(
-      `sharing rules: ${e instanceof Error ? e.message : String(e)}. Without them no persona reads any policy. `
+      `sharing rules: ${e instanceof Error ? e.message : String(e)}. Without all of them the personas cannot read what they should. `
       + 'The administrator setup signs in as needs `manage_sharing` (a platform administrator has it) and must see every policy.',
+      { cause: e },
     );
   }
-  const counts = { created: r.created.length, updated: r.updated.length, removed: r.removed.length, unchanged: r.unchanged.length };
-  o.log(`sharing rules: ${r.units} unit(s) own ${r.policies} policies; ${counts.created} created, ${counts.updated} updated, ${counts.removed} removed, ${counts.unchanged} unchanged`);
-  return counts;
 }
 
 export async function setupEnvironment(corpus: Corpus, o: SetupOptions): Promise<SetupResult> {

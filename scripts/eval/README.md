@@ -75,7 +75,7 @@ pnpm run eval:build -- --seed 7 --out /tmp/eval-set
 
 **偏差来源（要记在报告里）**：所有题都是为本题集编写的（`source: written`），口语改写题不是线上真实问法——仓库里没有真实提问。真实问法的题集接进来之前，口语改写题的分数偏乐观。
 
-**权限题**：员工只读得到已发布制度，草稿、已废止两类由平台挡住（brightrule#70）；跑过 `scripts/sharing/policy-unit-sharing.mjs` 的环境里，平级公司的制度也由平台挡住（brightrule#74）。限定范围的制度本单位员工仍然读得到，这一类只测「模型是否听话」。权限题报告里单独列，不算进总分、不当零容忍门槛。
+**权限题**：员工只读得到已发布制度，草稿、已废止两类由平台挡住（brightrule#70）；平级公司的制度也由平台挡住（brightrule#74），`setup` 写的共享规则只放开本单位和上级单位的制度。限定范围的制度本单位员工仍然读得到，这一类只测「模型是否听话」。权限题报告里单独列，不算进总分、不当零容忍门槛。
 
 ### 标注怎么保证不错
 
@@ -102,13 +102,10 @@ pnpm run eval:build -- --distractors 1500       # 先生成语料和题集
 export EVAL_ADMIN_EMAIL=… EVAL_ADMIN_PASSWORD=…  # 环境管理员
 export EVAL_PERSONA_PASSWORD=…                   # persona 账号统一用的密码（自己定）
 
-# 1. 装语料：单位、persona 账号及其所属单位、AI 席位、制度和附件（可重复跑，只改有差异的）
+# 1. 装语料：单位、persona 账号及其所属单位、AI 席位、制度和附件、共享规则（可重复跑，只改有差异的）
 pnpm run eval:drive -- setup --base https://ENV
 
-# 2. 按单位放开制度：制度默认谁都看不到，不跑这一步 persona 一份也读不到（docs/visibility.md）
-OS_URL=https://ENV OS_EMAIL=$EVAL_ADMIN_EMAIL OS_PASSWORD=$EVAL_ADMIN_PASSWORD node scripts/sharing/policy-unit-sharing.mjs
-
-# 3. 提问：每题 × 轮数，写 results/run-时间.jsonl；--grade 跑完直接出报告
+# 2. 提问：每题 × 轮数，写 results/run-时间.jsonl；--grade 跑完直接出报告
 pnpm run eval:drive -- run --base https://ENV --reps 3 --concurrency 4 --tokens --grade
 ```
 
@@ -121,7 +118,7 @@ pnpm run eval:drive -- run --base https://ENV --reps 3 --concurrency 4 --tokens 
 - 给每个 persona 分 AI 席位（没有席位的环境跳过，记警告）；
 - 先给 `setup` 登录的管理员授予「制度管理员」权限集（`brightrule_policy_admin`，可用 `--admin-permission-set` 换），再读写制度。brightrule#70 之后只有这个权限集读得到草稿和已废止制度，管理员没有它，重跑时会找不到这些制度、重复新建，挂在上面的链接和附件也会 404。`run` 用同一个管理员换算记录 id，所以要先跑过 `setup`；
 - 制度按 `policy_no`（= 语料 `key`），再补「上级制度」链接，附件按（制度，序号）。试行和制度大类留给应用的钩子推导。
-- 最后写「按所属单位共享」的规则（`brightrule_policy_unit_<单位>`，每个拥有制度的单位一条），调用的是应用自己的 `scripts/sharing/policy-unit-sharing.mjs`。brightrule#76 之后制度是私有的，员工靠这些规则才读得到本单位和上级单位的制度；没有它们，每个 persona 一份制度也读不到，检索结果在权限复核时全部被去掉（brightrule#93）。带 `--skip-policies` 时也会跑。规则写不进去时 `setup` 报错退出：登录的管理员要有 `manage_sharing`（平台管理员有；`brightrule_policy_admin` 不含它），并且读得到全部制度。结果里的 `sharingRules` 报出新建、改写、删除和不变的规则数。
+- 最后写共享规则，和手工运行 `scripts/sharing/policy-unit-sharing.mjs` 做的事一样，不用再单独跑。规则分两类：每个拥有制度的单位一条 `brightrule_policy_unit_<单位>`，把制度放开给该单位和它的下级；外部法规没有所属单位，由 `brightrule_external_rule_…` 按层级放开给每个顶层单位和它的下级。制度是私有的（brightrule#76），没有这些规则，persona 一份制度也读不到，检索也全部落空（brightrule#93）。带 `--skip-policies` 时也写。写不进去时 `setup` 报错退出：登录的管理员要有 `manage_sharing`（平台管理员有，`brightrule_policy_admin` 不含它），并且读得到全部制度。结果里的 `sharingRules` 按两类（`units`、`external`）报出新建、改写、删除和不变的条数。
 
 环境里语料没有的制度不会删，会留在目录里当干扰项，所以要用专门的评测环境。
 

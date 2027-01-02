@@ -75,6 +75,7 @@ import { defineSkill } from '@objectstack/spec';
  * hit; it looks the clauses up by id only when a hit has no `metadata`
  * (brightrule#97). `section_key` is not among them: it is fetched only when
  * the clause's neighbours, a whole table or an errand's sections are wanted.
+ * An external rule's hit has no `owning_unit` key, since it belongs to no unit.
  *
  * Phase one has no hand-off to a person (maintainer, 2026-11-24): with no
  * basis the answer says so; the escalation action stays for the form path.

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootStack, type VerifyStack } from '@objectstack/verify';
 import config from '../../data/__tests__/test-config';
 import { reconcilePolicyUnitRules } from '../../../scripts/sharing/policy-unit-sharing.mjs';
+import { grantPolicyAdmin, requestAs } from '../../../scripts/sharing/__tests__/operator.js';
 
 type Row = Record<string, unknown>;
 
@@ -52,7 +53,10 @@ describe('问询人 reads published policies only', () => {
         { title: `可见性测试附件（${status}）`, label: '附件1', sort_no: 1, policy: policies[status].id },
       ])) as Row[];
     }
-    await reconcilePolicyUnitRules((method, path, body) => stack.apiAs(devAdmin, method, path, body));
+    // Only for the run: the tests below need the platform admin without 制度管理员.
+    const revoke = await grantPolicyAdmin(stack, devAdmin);
+    await reconcilePolicyUnitRules(requestAs(stack, devAdmin));
+    await revoke();
   });
 
   afterAll(async () => {

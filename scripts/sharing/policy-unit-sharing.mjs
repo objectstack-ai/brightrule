@@ -29,11 +29,18 @@
 //   OS_URL=https://… OS_EMAIL=… OS_PASSWORD=… node scripts/sharing/policy-unit-sharing.mjs [--dry-run]
 //   (or OS_TOKEN=… instead of OS_EMAIL / OS_PASSWORD)
 //
-// The caller must hold `manage_sharing` (the sharing-rule API refuses anyone
-// else with 403) and must see every policy (a platform administrator, or a
-// user who also holds 制度管理员): units are read from the policies the caller
-// can see, so a caller who sees fewer would delete rules that are still needed.
-// The script refuses to delete when it sees no policy at all.
+// The caller must hold `manage_sharing` (a platform administrator does; the
+// sharing-rule API refuses anyone else with 403) AND must see every policy. A
+// platform administrator alone does not: the row rule of 问询人, which every
+// account holds, shows them published policies only, so they also need
+// 制度管理员 (`brightrule_policy_admin`). Units are read from the policies the
+// caller can see, so a caller who sees fewer would delete rules that are still
+// needed (brightrule#135).
+//
+// So the script asks the platform first (`seesEvery` below) and, for a caller
+// whose reads are narrowed, stops before it writes anything, on a dry run too.
+// A server that cannot answer the question gets the rules it is missing, but
+// never loses one. Nor is a rule deleted when no policy is seen at all.
 
 // External rules (docs/external-regulations.md): a record whose 制度层级 is a
 // national, provincial or city rule belongs to no unit (owning_unit empty), so
@@ -41,6 +48,9 @@
 // level and per top unit of the tree (a unit with no parent), criteria
 // { policy_level: <level> }, shared with that unit and every unit under it,
 // read only. `reconcileExternalRuleRules` keeps that family; the CLI runs both.
+
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 /** The name prefix of the rules this script owns. Never reuse it by hand. */
 export const RULE_PREFIX = 'brightrule_policy_unit_';
@@ -119,6 +129,43 @@ async function call(request, method, path, body) {
   return json;
 }
 
+/** Does a read filter let every row through? `{}` does, and so does an `$or` that holds one that does. */
+function passesAll(filter) {
+  if (filter === null || filter === undefined) return true;
+  if (typeof filter !== 'object' || Array.isArray(filter)) return false;
+  return Object.entries(filter).every(
+    ([key, part]) =>
+      Array.isArray(part) && ((key === '$or' && part.some(passesAll)) || (key === '$and' && part.every(passesAll))),
+  );
+}
+
+/**
+ * Does the caller see every record of `object`? Asked of the platform's own
+ * access report (`GET /security/explain`, about the caller itself), which runs
+ * the code that enforces reads. So it goes by what the account may read, not
+ * by the name of a permission set: 制度管理员 passes, and so does any other
+ * grant that reads everything.
+ *
+ * Two gates have to be open: the records of a private object (View All, or an
+ * organization-wide read depth), and the row rules (the composed `readFilter`
+ * lets every row through).
+ *
+ * `true` or `false`, or `undefined` when the server gives no usable report. A
+ * filter that happens to match every record of today still counts as `false`.
+ */
+export async function seesEvery(request, object) {
+  const res = await request('GET', `/security/explain?object=${object}&operation=read`);
+  const report = safeJson(await res.text());
+  if (res.status >= 400 || !Array.isArray(report?.layers) || !('readFilter' in report)) return undefined;
+  const layer = (name) => report.layers.find((l) => l?.layer === name);
+  const everyOwner =
+    layer('owd_baseline')?.verdict === 'neutral' ||
+    layer('vama_bypass')?.verdict === 'widens' ||
+    // The depth is only spelt in the sentence. Should that change, the caller is refused, never wrongly passed.
+    /read depth: 'org'/.test(layer('depth')?.detail ?? '');
+  return report.allowed === true && everyOwner && passesAll(report.readFilter);
+}
+
 /**
  * The units that own at least one policy the caller can see, with how many.
  * Pages through the policies (owning_unit only) to the first empty page, so it
@@ -171,9 +218,17 @@ async function unitNames(request, ids) {
  * Returns what it did (or, with `dryRun`, would do): rule names per bucket.
  */
 export async function reconcilePolicyUnitRules(request, { dryRun = false, log = () => {} } = {}) {
+  // First the call that needs `manage_sharing`, so a caller without it is told so.
+  const listed = await call(request, 'GET', `/sharing/rules?object=${POLICY_OBJECT}`);
+  const complete = await seesEvery(request, POLICY_OBJECT);
+  if (complete === false) {
+    throw new Error(
+      '这个账号看不到全部制度，所以没有新建、修改或删除任何规则。' +
+        '请给它分配「制度管理员」权限集（brightrule_policy_admin），再运行一次。',
+    );
+  }
   const { counts, total } = await owningUnits(request);
   const names = await unitNames(request, [...counts.keys()]);
-  const listed = await call(request, 'GET', `/sharing/rules?object=${POLICY_OBJECT}`);
   const existing = new Map(
     (listed?.data ?? [])
       .filter((r) => typeof r.name === 'string' && r.name.startsWith(RULE_PREFIX))
@@ -197,9 +252,12 @@ export async function reconcilePolicyUnitRules(request, { dryRun = false, log = 
 
   const stale = [...existing.keys()].filter((n) => !wanted.has(n)).sort();
   if (stale.length && total === 0) {
+    throw new Error(`一份制度也没有看到，所以没有删除 ${stale.length} 条规则。请检查地址和账号是否正确。`);
+  }
+  if (stale.length && !complete) {
     throw new Error(
-      `Saw no policy at all, so refusing to delete ${stale.length} rule(s): ` +
-        'the caller must see every policy (platform administrator or 制度管理员).',
+      `服务器没有说明这个账号能不能看到全部制度，所以没有删除 ${stale.length} 条规则：${stale.join('、')}。` +
+        '请确认它有「制度管理员」权限集（brightrule_policy_admin），并查看服务器日志。',
     );
   }
   for (const name of stale) {
@@ -265,10 +323,20 @@ export async function topUnits(request, { pageSize = 500 } = {}) {
  * level is opened to every top unit, whether or not a rule of that level is
  * stored yet (a rule imported later is readable at once). A rule of the family
  * whose top unit is gone is deleted; with no top unit at all nothing is deleted.
+ *
+ * This family is computed from the units, not from the policies, so here the
+ * caller must see every unit.
  */
 export async function reconcileExternalRuleRules(request, { dryRun = false, log = () => {} } = {}) {
-  const tops = await topUnits(request);
   const listed = await call(request, 'GET', `/sharing/rules?object=${POLICY_OBJECT}`);
+  const complete = await seesEvery(request, 'sys_business_unit');
+  if (complete === false) {
+    throw new Error(
+      '这个账号看不到全部业务单元，所以没有新建、修改或删除任何外部法规的规则。' +
+        '请检查它的权限集对「业务单元」（sys_business_unit）的读取限制。',
+    );
+  }
+  const tops = await topUnits(request);
   const existing = new Map(
     (listed?.data ?? [])
       .filter((r) => typeof r.name === 'string' && r.name.startsWith(EXTERNAL_RULE_PREFIX))
@@ -292,7 +360,13 @@ export async function reconcileExternalRuleRules(request, { dryRun = false, log 
   }
   const stale = [...existing.keys()].filter((n) => !wanted.has(n)).sort();
   if (stale.length && tops.size === 0) {
-    throw new Error(`Saw no top unit, so refusing to delete ${stale.length} external rule(s).`);
+    throw new Error(`一个最上面的单位也没有看到，所以没有删除 ${stale.length} 条外部法规的规则。`);
+  }
+  if (stale.length && !complete) {
+    throw new Error(
+      `服务器没有说明这个账号能不能看到全部业务单元，所以没有删除 ${stale.length} 条外部法规的规则：${stale.join('、')}。` +
+        '请查看服务器日志。',
+    );
   }
   for (const name of stale) {
     result.removed.push(name);
@@ -328,7 +402,20 @@ async function main() {
   console.log(JSON.stringify({ units, external }, null, 2));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+/**
+ * Is this file the one `node` was given? Compared as real paths: `import.meta.url`
+ * is percent-encoded (Chinese characters, spaces) and has its symlinks resolved,
+ * `process.argv[1]` has neither.
+ */
+function isEntryPoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false; // no script was given (`node -e`), so this file is not it
+  }
+}
+
+if (isEntryPoint()) {
   main().catch((err) => {
     console.error(err?.message ?? err);
     process.exit(1);

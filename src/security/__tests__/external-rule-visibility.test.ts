@@ -7,6 +7,7 @@ import {
   reconcileExternalRuleRules,
   reconcilePolicyUnitRules,
 } from '../../../scripts/sharing/policy-unit-sharing.mjs';
+import { grantPolicyAdmin } from '../../../scripts/sharing/__tests__/operator.js';
 
 type Row = Record<string, unknown>;
 
@@ -57,6 +58,7 @@ describe('外部法规全员可读', () => {
     )) as Row;
     rule = String(created.id);
     // The per-unit family is in place, as after any import.
+    await grantPolicyAdmin(stack, devAdmin);
     await reconcilePolicyUnitRules(asAdmin);
   });
 

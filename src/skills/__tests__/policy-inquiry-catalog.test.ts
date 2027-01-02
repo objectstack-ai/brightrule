@@ -3,6 +3,7 @@ import { bootStack, type VerifyStack } from '@objectstack/verify';
 import config from '../../data/__tests__/test-config';
 import { PolicyInquirySkill } from '../policy-inquiry.skill.js';
 import { reconcilePolicyUnitRules } from '../../../scripts/sharing/policy-unit-sharing.mjs';
+import { grantPolicyAdmin, requestAs } from '../../../scripts/sharing/__tests__/operator.js';
 
 type Row = Record<string, unknown>;
 
@@ -83,7 +84,8 @@ describe("the skill's unit-chain filter on the engine", () => {
       user_id: (await stack.contextFor(employee)).userId,
     });
     expect(member.status).toBe(201);
-    await reconcilePolicyUnitRules((method, path, body) => stack.apiAs(admin, method, path, body));
+    await grantPolicyAdmin(stack, admin);
+    await reconcilePolicyUnitRules(requestAs(stack, admin));
   });
 
   afterAll(async () => {

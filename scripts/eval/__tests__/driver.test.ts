@@ -325,6 +325,11 @@ describe('setup on an environment where only the policy administrator reads unpu
         rules.delete(decodeURIComponent(p.split('/').pop()!));
         return json({ ok: true });
       }
+      // The platform's access report, which the sharing reconcilers ask before they write (brightrule#135).
+      if (p === '/api/v1/security/explain') {
+        const narrowed = u.searchParams.get('object') === 'brightrule_policy' && !adminSees();
+        return json({ allowed: true, readFilter: narrowed ? { status: 'published' } : null, layers: [{ layer: 'vama_bypass', verdict: 'widens' }] });
+      }
       const m = p.match(/^\/api\/v1\/data\/([a-z_]+)(?:\/([^/]+))?$/);
       if (!m) return json({ error: `no route ${p}` }, 404);
       const [, object, id] = m;
@@ -432,6 +437,18 @@ describe('setup on an environment where only the policy administrator reads unpu
       const again = await setupEnvironment(small, { ...opts(), skipPolicies: true });
       expect(again.policies).toEqual({ created: 0, updated: 0 });
       expect(ruleSet(env)).toEqual(rules);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('fails setup when the administrator does not see every policy, naming the set that is missing (brightrule#135)', async () => {
+    const env = fakeEnvironment();
+    try {
+      await expect(setupEnvironment(small, { ...opts(), adminPermissionSet: 'some_other_set', skipPolicies: true })).rejects.toThrow(
+        /sharing rules: .*制度管理员.*brightrule_policy_admin/s,
+      );
+      expect(env.rules.size).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }

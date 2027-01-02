@@ -33,6 +33,8 @@ export type ApiRequest = (method: string, path: string, body?: unknown) => Promi
 export declare function ruleNameFor(unitId: string): string;
 export declare function desiredRule(unitId: string, unitName?: string): DesiredRule;
 export declare function ruleMatches(row: Record<string, unknown>, want: DesiredRule): boolean;
+/** Does the caller see every record of `object`? `undefined` when the server gives no usable access report. */
+export declare function seesEvery(request: ApiRequest, object: string): Promise<boolean | undefined>;
 export declare function owningUnits(
   request: ApiRequest,
   opts?: { pageSize?: number },

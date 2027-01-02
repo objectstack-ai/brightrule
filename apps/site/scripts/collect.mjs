@@ -127,7 +127,7 @@ const menu = (folder, names) => {
 const areas = {
   start: ['入门', '它能做什么，怎样试用', ['index', 'what', 'try']],
   manual: ['用户手册', '给员工和制度管理员', groups.map(({ chapter }) => chapter)],
-  run: ['安装和运行', '给管理服务器的人', menu('run', [])],
+  run: ['安装和运行', '给管理服务器的人', menu('run', ['accounts'])],
   make: ['二次开发', '修改明规、API 和源代码', menu('make', [])],
 };
 const filled = Object.entries(areas).filter(([, [, , pages]]) => pages.length > 0);

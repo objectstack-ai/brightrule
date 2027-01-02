@@ -78,14 +78,7 @@ pnpm dev
 - **ObjectOS 企业版**：见 [`deploy/objectos-ee`](deploy/objectos-ee/README.md)。
 - **社区版运行时（Docker）**：见下文「Deploy」一节。
 
-导入制度后，运行一次单位共享脚本，为每个所属单位建好可见性规则：
-
-```bash
-OS_URL=https://… OS_EMAIL=… OS_PASSWORD=… node scripts/sharing/policy-unit-sharing.mjs --dry-run   # 先预览
-OS_URL=https://… OS_EMAIL=… OS_PASSWORD=… node scripts/sharing/policy-unit-sharing.mjs             # 再执行
-```
-
-脚本可以重复运行；以后如果把制度挂到一个原来没有制度的单位下，再运行一次即可。
+部署好以后，建单位和账号、分配角色，以及导入制度后运行单位共享脚本，都见[单位、账号和权限](apps/site/content/run/accounts.md)。
 
 ## 参与
 

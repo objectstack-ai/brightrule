@@ -285,7 +285,7 @@ export function apiRequest(s: Session): ApiRequest {
  * administrator: the per-unit rules, then the external-regulation rules.
  * Throws when either family cannot be written: the usual cause is an
  * administrator without `manage_sharing`, which `brightrule_policy_admin`
- * does not grant.
+ * does not grant, or one who does not see every policy.
  */
 export async function reconcileSharing(s: Session, o: Pick<SetupOptions, 'log'>): Promise<SetupResult['sharingRules']> {
   const request = apiRequest(s);
@@ -303,7 +303,7 @@ export async function reconcileSharing(s: Session, o: Pick<SetupOptions, 'log'>)
   } catch (e) {
     throw new Error(
       `sharing rules: ${e instanceof Error ? e.message : String(e)}. Without all of them the personas cannot read what they should. `
-      + 'The administrator setup signs in as needs `manage_sharing` (a platform administrator has it) and must see every policy.',
+      + 'The administrator setup signs in as needs `manage_sharing` (a platform administrator has it) and must see every policy (`brightrule_policy_admin`, which setup grants it).',
       { cause: e },
     );
   }

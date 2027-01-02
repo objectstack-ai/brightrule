@@ -4,6 +4,7 @@ import config from '../../data/__tests__/test-config';
 import { POLICY_DIAGNOSE_CAPABILITY } from '../capabilities.js';
 import { DIAGNOSE_PENDING_MESSAGE } from '../../actions/diagnose-policy.action.js';
 import { reconcilePolicyUnitRules } from '../../../scripts/sharing/policy-unit-sharing.mjs';
+import { grantPolicyAdmin, requestAs } from '../../../scripts/sharing/__tests__/operator.js';
 
 type Row = Record<string, unknown>;
 
@@ -40,7 +41,8 @@ describe('制度管理员 and 问询人 on the engine', () => {
       user_id: (await stack.contextFor(employee)).userId,
     });
     expect(member.status).toBe(201);
-    await reconcilePolicyUnitRules((method, path, body) => stack.apiAs(devAdmin, method, path, body));
+    await grantPolicyAdmin(stack, devAdmin);
+    await reconcilePolicyUnitRules(requestAs(stack, devAdmin));
   });
 
   afterAll(async () => {

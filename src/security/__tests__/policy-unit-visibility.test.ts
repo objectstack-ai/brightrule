@@ -3,6 +3,7 @@ import { bootStack, type VerifyStack } from '@objectstack/verify';
 import { MCPServerPlugin } from '@objectstack/mcp';
 import config from '../../data/__tests__/test-config';
 import { RULE_PREFIX, owningUnits, reconcilePolicyUnitRules, ruleNameFor } from '../../../scripts/sharing/policy-unit-sharing.mjs';
+import { grantPolicyAdmin } from '../../../scripts/sharing/__tests__/operator.js';
 
 type Row = Record<string, unknown>;
 type Key = 'G' | 'A' | 'A1' | 'B';
@@ -30,8 +31,9 @@ describe('制度按所属单位隔离可见性', () => {
   const pol = {} as Record<Key, string>;
   const att = {} as Record<Key, string>;
 
-  // The operator: the platform's dev admin, who holds manage_sharing and sees
-  // every policy (what the script's header asks of whoever runs it).
+  // The operator: the platform's dev admin, who holds manage_sharing, and is
+  // given 制度管理员 below to see every policy (what the script's header asks of
+  // whoever runs it).
   const asAdmin = (method: string, path: string, body?: unknown) => stack.apiAs(devAdmin, method, path, body);
   const reconcile = (opts?: { dryRun?: boolean }) => reconcilePolicyUnitRules(asAdmin, opts);
   const unitRules = async () => {
@@ -91,6 +93,7 @@ describe('制度按所属单位隔离可见性', () => {
     // the test mounts it to read through the same tools an AI client uses.
     stack = await bootStack(config, { extraPlugins: [new MCPServerPlugin({ transport: 'http' })] });
     devAdmin = await stack.signIn();
+    await grantPolicyAdmin(stack, devAdmin);
 
     const units = (await stack.rows('sys_business_unit')) as Row[];
     const byCode = (code: string) => String(units.find((u) => u.code === code)!.id);

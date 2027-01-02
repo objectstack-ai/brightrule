@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootStack, type VerifyStack } from '@objectstack/verify';
 import config from '../../data/__tests__/test-config';
 import { reconcilePolicyUnitRules } from '../../../scripts/sharing/policy-unit-sharing.mjs';
+import { grantPolicyAdmin, requestAs } from '../../../scripts/sharing/__tests__/operator.js';
 
 type Row = Record<string, unknown>;
 
@@ -30,7 +31,10 @@ describe('检索分段 over the API', () => {
     const body_md = ['**第一条** 总述。', ...['甲', '乙', '丙'].map((c) => c.repeat(199) + '。')].join('\n\n');
     const [policy] = (await stack.seed(POLICY, [{ title: '检索分段测试制度', status: 'published', owning_unit: group.id, body_md }])) as Row[];
     id = String(policy.id);
-    await reconcilePolicyUnitRules((method, path, body) => stack.apiAs(devAdmin, method, path, body));
+    // Only for the run: the tests below need the platform admin without 制度管理员.
+    const revoke = await grantPolicyAdmin(stack, devAdmin);
+    await reconcilePolicyUnitRules(requestAs(stack, devAdmin));
+    await revoke();
   });
 
   afterAll(async () => {

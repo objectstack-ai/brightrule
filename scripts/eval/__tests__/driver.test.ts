@@ -295,6 +295,9 @@ describe('setup on an environment where only the policy administrator reads unpu
     };
     let n = 0;
     const log: string[] = [];
+    const rules = new Map<string, Record<string, unknown>>();
+    /** A rule whose name starts with `refuse` is refused, as it is for a caller without `manage_sharing`. */
+    const sharing: { refuse?: string } = {};
     const adminSees = () => tables.sys_user_permission_set!.some((g) => g.user_id === 'admin-1' && g.permission_set === 'brightrule_policy_admin');
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'set-cookie': 's=1; Path=/' } });
     const fetchMock = vi.fn(async (url: string, init: { method?: string; body?: string } = {}) => {
@@ -310,6 +313,18 @@ describe('setup on an environment where only the policy administrator reads unpu
         return json({ user: { id } });
       }
       if (p.startsWith('/api/v1/actions/')) return json({ ok: true });
+      if (p.startsWith('/api/v1/sharing/rules')) {
+        log.push(`${method} sharing/rules`);
+        if (method === 'GET') return json({ data: [...rules.values()] });
+        if (method === 'POST') {
+          if (sharing.refuse && body.name.startsWith(sharing.refuse)) return json({ error: 'forbidden' }, 403);
+          // The row the API stores: snake_case columns, as `ruleMatches` reads them.
+          rules.set(body.name, { name: body.name, label: body.label, description: body.description, object_name: body.object, criteria: body.criteria, recipient_type: body.recipientType, recipient_id: body.recipientId, access_level: body.accessLevel, active: body.active });
+          return json({ data: body });
+        }
+        rules.delete(decodeURIComponent(p.split('/').pop()!));
+        return json({ ok: true });
+      }
       const m = p.match(/^\/api\/v1\/data\/([a-z_]+)(?:\/([^/]+))?$/);
       if (!m) return json({ error: `no route ${p}` }, 404);
       const [, object, id] = m;
@@ -335,7 +350,7 @@ describe('setup on an environment where only the policy administrator reads unpu
       return json({ id });
     });
     vi.stubGlobal('fetch', fetchMock);
-    return { tables, log };
+    return { tables, log, rules, sharing };
   }
 
   const small = {
@@ -361,6 +376,73 @@ describe('setup on an environment where only the policy administrator reads unpu
       expect(second.policies).toEqual({ created: 0, updated: 3 });
       expect(env.tables.brightrule_policy).toHaveLength(3);
       expect(env.tables.sys_user_permission_set!.filter((g) => g.user_id === 'admin-1')).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  /** The stored rules as [criteria, unit code the rule opens them to], sorted. */
+  const ruleSet = (env: ReturnType<typeof fakeEnvironment>) => {
+    const codeOf = new Map(env.tables.sys_business_unit!.map((u) => [u.id, u.code]));
+    return [...env.rules.values()]
+      .map((r) => {
+        const [field, value] = Object.entries(r.criteria as Record<string, string>)[0]!;
+        return `${field}=${codeOf.get(value) ?? value} → ${codeOf.get(r.recipient_id as string)}`;
+      })
+      .sort();
+  };
+
+  it('writes both families of sharing rules after the policies, and a rerun changes none (brightrule#93)', async () => {
+    const env = fakeEnvironment();
+    try {
+      const first = await setupEnvironment(small, opts());
+      expect(ruleSet(env)).toEqual([
+        'owning_unit=DEMO-A → DEMO-A',
+        'owning_unit=DEMO-GROUP → DEMO-GROUP',
+        'policy_level=municipal_rule → DEMO-GROUP',
+        'policy_level=national_rule → DEMO-GROUP',
+        'policy_level=provincial_rule → DEMO-GROUP',
+      ]);
+      expect(first.sharingRules).toEqual({
+        units: { created: 2, updated: 0, removed: 0, unchanged: 0 },
+        external: { created: 3, updated: 0, removed: 0, unchanged: 0 },
+      });
+      expect(env.log.indexOf('POST sharing/rules')).toBeGreaterThan(env.log.lastIndexOf('POST brightrule_policy'));
+
+      const writes = () => env.log.filter((l) => l !== 'GET sharing/rules' && l.endsWith('sharing/rules')).length;
+      const before = writes();
+      const second = await setupEnvironment(small, opts());
+      expect(second.sharingRules).toEqual({
+        units: { created: 0, updated: 0, removed: 0, unchanged: 2 },
+        external: { created: 0, updated: 0, removed: 0, unchanged: 3 },
+      });
+      expect(writes()).toBe(before);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('writes the sharing rules with --skip-policies too, for policies loaded earlier', async () => {
+    const env = fakeEnvironment();
+    try {
+      await setupEnvironment(small, opts());
+      const rules = ruleSet(env);
+      expect(rules).toHaveLength(5);
+      env.rules.clear();
+      const again = await setupEnvironment(small, { ...opts(), skipPolicies: true });
+      expect(again.policies).toEqual({ created: 0, updated: 0 });
+      expect(ruleSet(env)).toEqual(rules);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each(['brightrule_policy_unit_', 'brightrule_external_rule_'])('fails setup when a %s rule is refused, naming manage_sharing', async (prefix) => {
+    const env = fakeEnvironment();
+    try {
+      env.sharing.refuse = prefix;
+      await expect(setupEnvironment(small, opts())).rejects.toThrow(/sharing rules: .*403.*manage_sharing/s);
+      expect([...env.rules.keys()].filter((name) => name.startsWith(prefix))).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }

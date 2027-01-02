@@ -8,8 +8,8 @@
 # what makes it unskippable. AGENTS.md carries the authoring conventions it
 # enforces.
 #
-# One job, one file: a starting point, not a CI framework. Grow it with the
-# project — add a step when you add a script, a second job when you deploy.
+# One file: a starting point, not a CI framework. Grow it with the project — add
+# a step when you add a script, a job when a check is slow or stands on its own.
 
 name: CI
 
@@ -65,6 +65,26 @@ jobs:
       - run: pnpm lint
 
       - run: pnpm typecheck
+
+  # Who can see which policy is only proven by running the app, and these tests
+  # do that against the real engine. They take longer than the three checks above
+  # together, so they run beside them. The setup is the one explained there.
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
 
   # Builds the website and follows every link on it. On every change, because the
   # site takes its text from the README and from the manual in src/docs/.
